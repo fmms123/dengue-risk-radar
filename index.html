@@ -1,0 +1,3419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dengue &amp; Outbreak Risk Radar: Bangladesh</title>
+
+  <!-- Leaflet.js CDN (Zero-API interactive mapping engine) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    /* ========================================================================
+       1. DESIGN TOKENS & THEME VARIABLES (DARK SCI-FI HUD + LIGHT MODE)
+       ======================================================================== */
+    :root {
+      --bg-base: #060b16;
+      --bg-surface: #0b1324;
+      --bg-card: #101b33;
+      --bg-card-hover: #152442;
+      --bg-input: #070e1c;
+      --border: #1d3257;
+      --border-strong: #2a4778;
+      --text-main: #e2e8f0;
+      --text-bright: #ffffff;
+      --text-muted: #94a3b8;
+      --cyan: #06b6d4;
+      --cyan-soft: rgba(6, 182, 212, 0.14);
+      --cyan-glow: rgba(6, 182, 212, 0.42);
+      --crimson: #ef4444;
+      --crimson-soft: rgba(239, 68, 68, 0.16);
+      --crimson-glow: rgba(239, 68, 68, 0.5);
+      --orange: #f97316;
+      --orange-soft: rgba(249, 115, 22, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.18);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --shadow: 0 12px 32px rgba(2, 6, 23, 0.55);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+    }
+
+    body.light-mode {
+      --bg-base: #eef2f7;
+      --bg-surface: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #ffffff;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text-main: #0f172a;
+      --text-bright: #020617;
+      --text-muted: #475569;
+      --cyan: #0891b2;
+      --cyan-soft: rgba(8, 145, 178, 0.12);
+      --cyan-glow: rgba(8, 145, 178, 0.25);
+      --crimson: #dc2626;
+      --crimson-soft: rgba(220, 38, 38, 0.12);
+      --crimson-glow: rgba(220, 38, 38, 0.3);
+      --orange: #ea580c;
+      --orange-soft: rgba(234, 88, 12, 0.12);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.12);
+      --blue: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.14);
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.12);
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+    .hidden { display: none !important; }
+    .mono { font-family: var(--font-mono); }
+
+    /* ========================================================================
+       2. ANIMATIONS
+       ======================================================================== */
+    @keyframes pulseRing {
+      0% { transform: scale(0.75); opacity: 0.95; }
+      75% { transform: scale(2.2); opacity: 0; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+
+    @keyframes beaconGlow {
+      0%, 100% { box-shadow: 0 0 0 0 var(--crimson-glow); }
+      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+    }
+
+    @keyframes alertBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -28; }
+    }
+
+    .beacon-pulse { animation: beaconGlow 1.4s infinite; }
+    .blink-badge { animation: alertBlink 1.1s infinite; }
+    .trace-line-animated { animation: dashFlow 1.2s linear infinite; }
+
+    .map-pulse-wrap {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      pointer-events: none;
+    }
+    .map-pulse-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid #ef4444;
+      background: rgba(239, 68, 68, 0.28);
+      animation: pulseRing 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    /* ========================================================================
+       3. SHARED UI PRIMITIVES
+       ======================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-bright);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+      min-height: 36px;
+    }
+    .btn:hover { border-color: var(--cyan); background: var(--bg-card-hover); }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-cyan { background: var(--cyan); border-color: var(--cyan); color: #03131a; }
+    .btn-cyan:hover { filter: brightness(1.08); background: var(--cyan); color: #03131a; }
+
+    .btn-crimson { background: var(--crimson); border-color: var(--crimson); color: #ffffff; }
+    .btn-crimson:hover { filter: brightness(1.08); background: var(--crimson); color: #ffffff; }
+
+    .btn-amber { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
+    .btn-amber:hover { background: var(--amber); color: #060b16; }
+
+    .btn-green { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+    .btn-green:hover { background: var(--green); color: #060b16; }
+
+    .btn-ghost { background: transparent; border-color: var(--border); color: var(--text-main); }
+    .btn-sm { padding: 5px 10px; font-size: 11px; min-height: 30px; }
+    .btn-block { width: 100%; }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .input, .select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-bright);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .input:focus, .select:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px var(--cyan-soft);
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .badge-cyan { background: var(--cyan-soft); color: var(--cyan); border-color: rgba(6,182,212,0.35); }
+    .badge-crimson { background: var(--crimson-soft); color: var(--crimson); border-color: rgba(239,68,68,0.4); }
+    .badge-orange { background: var(--orange-soft); color: var(--orange); border-color: rgba(249,115,22,0.4); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,158,11,0.4); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); border-color: rgba(59,130,246,0.45); }
+    .badge-green { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,0.4); }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-input);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      cursor: pointer;
+    }
+    .switch-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    /* ========================================================================
+       4. LOGIN GATE OVERLAY
+       ======================================================================== */
+    .login-overlay {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(6, 182, 212, 0.14), transparent 45%),
+        radial-gradient(circle at 82% 80%, rgba(239, 68, 68, 0.12), transparent 45%),
+        var(--bg-base);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 470px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--cyan), #0284c7);
+      color: #03131a;
+      font-weight: 900;
+      font-size: 16px;
+      box-shadow: 0 0 22px var(--cyan-glow);
+      flex-shrink: 0;
+    }
+
+    .quick-role-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .quick-role-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-bright);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.16s ease;
+    }
+    .quick-role-btn:hover { border-color: var(--cyan); background: var(--bg-card-hover); }
+
+    /* ========================================================================
+       5. APP SHELL, TOPBAR & LAYOUT GRIDS
+       ======================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      background: rgba(11, 19, 36, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    body.light-mode .topbar {
+      background: rgba(255, 255, 255, 0.92);
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .demo-bar {
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .admin-main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(350px, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .inst-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .area-selector-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .citizen-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+
+    /* ========================================================================
+       6. MAP PANEL, LAYER SWITCHER, ZOOM HUD & COMMUNITY MIC MARKERS
+       ======================================================================== */
+    .map-panel {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .map-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #0b1324;
+    }
+
+    .map-canvas {
+      width: 100%;
+      height: 540px;
+      z-index: 1;
+    }
+
+    .map-layer-switcher {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 450;
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      background: rgba(11, 19, 36, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .layer-btn {
+      padding: 5px 11px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .layer-btn:hover { color: #ffffff; }
+    .layer-btn.active {
+      background: var(--cyan);
+      color: #03131a;
+    }
+
+    .map-zoom-hud {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 450;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(11, 19, 36, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-strong);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .map-zone-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(6, 11, 22, 0.9);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      transform: translate(-50%, -135%);
+      pointer-events: none;
+    }
+
+    .map-mic-pin {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b1324;
+      border: 2px solid #38bdf8;
+      color: #38bdf8;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .map-mic-pin:hover { transform: scale(1.15); }
+    .map-mic-pin.active {
+      background: #ef4444;
+      border-color: #ffffff;
+      color: #ffffff;
+      animation: beaconGlow 1.2s infinite;
+    }
+    .map-mic-pin.danger-standby {
+      background: #450a0a;
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+
+    .map-hosp-pin {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      color: #dc2626;
+      font-weight: 900;
+      font-size: 12px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    /* ========================================================================
+       7. TABS, SCROLL LISTS, TABLES, PUSH BANNER, MODAL & TOAST
+       ======================================================================== */
+    .tabs-nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      overflow: hidden;
+    }
+
+    .tab-btn {
+      padding: 11px 8px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text-bright); }
+    .tab-btn.active {
+      color: var(--cyan);
+      border-bottom-color: var(--cyan);
+      background: var(--bg-surface);
+    }
+
+    .tab-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .scroll-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .list-row:hover { border-color: var(--cyan); background: var(--bg-card-hover); }
+    .list-row.selected { border-color: var(--cyan); background: var(--cyan-soft); }
+
+    .crumb-bar {
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--cyan-soft);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .data-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .data-table th, .data-table td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .data-table th {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .push-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--crimson-soft);
+      border: 2px solid var(--crimson);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.25);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toast-bar {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 1400;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--cyan);
+      color: var(--text-bright);
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      max-width: 92vw;
+    }
+    .toast-bar.danger { border-color: var(--crimson); }
+    .toast-bar.success { border-color: var(--green); }
+
+    /* ========================================================================
+       8. RESPONSIVE BREAKPOINTS (TABLET & MOBILE)
+       ======================================================================== */
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .admin-main-grid { grid-template-columns: 1fr; }
+      .inst-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .area-selector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .citizen-cards-grid { grid-template-columns: 1fr; }
+      .form-grid-3 { grid-template-columns: 1fr; }
+      .map-canvas { height: 420px; }
+    }
+    @media (max-width: 520px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .area-selector-grid { grid-template-columns: 1fr; }
+      .form-grid-2 { grid-template-columns: 1fr; }
+      .quick-role-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       1. ROLE-BASED LOGIN GATE (ADMIN / INSTITUTION / USER)
+       ======================================================================== -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="panel login-card">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div class="brand-mark">DR</div>
+        <div>
+          <h1 style="font-size:18px; font-weight:900; color:var(--text-bright); letter-spacing:-0.01em;">
+            Dengue &amp; Outbreak Risk Radar
+          </h1>
+          <div style="font-size:12px; color:var(--cyan); font-weight:700;">
+            Bangladesh 64-District &amp; Para-Level Early Warning System
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="font-size:12px; color:var(--text-muted); line-height:1.5;">
+        Select a portal role below to auto-fill credentials, or enter manually. Live telemetry syncs directly with Firebase Realtime Database and ESP32 Community Siren hardware.
+      </div>
+
+      <div>
+        <div class="field-label">Quick Demo Role Select</div>
+        <div class="quick-role-grid">
+          <button type="button" class="quick-role-btn" data-quick-role="admin">
+            <span class="badge badge-crimson">ADMIN</span>
+            <strong style="font-size:12px; margin-top:4px;">Command Center</strong>
+            <span class="mono" style="font-size:10px; color:var(--text-muted);">admin / admin</span>
+          </button>
+          <button type="button" class="quick-role-btn" data-quick-role="inst">
+            <span class="badge badge-cyan">INSTITUTION</span>
+            <strong style="font-size:12px; margin-top:4px;">Hospital Portal</strong>
+            <span class="mono" style="font-size:10px; color:var(--text-muted);">inst / inst</span>
+          </button>
+          <button type="button" class="quick-role-btn" data-quick-role="user">
+            <span class="badge badge-green">CITIZEN</span>
+            <strong style="font-size:12px; margin-top:4px;">Public Radar</strong>
+            <span class="mono" style="font-size:10px; color:var(--text-muted);">user / user</span>
+          </button>
+        </div>
+      </div>
+
+      <form id="loginForm" style="display:flex; flex-direction:column; gap:11px;">
+        <div>
+          <label class="field-label" for="loginUser">Username</label>
+          <input id="loginUser" class="input" type="text" required placeholder="admin, inst, or user" value="admin" />
+        </div>
+        <div>
+          <label class="field-label" for="loginPass">Password</label>
+          <input id="loginPass" class="input" type="password" required placeholder="Enter password" value="admin" />
+        </div>
+        <div id="loginError" class="hidden" style="font-size:12px; font-weight:700; color:var(--crimson);">
+          Invalid credentials. Use admin/admin, inst/inst, or user/user.
+        </div>
+        <button type="submit" class="btn btn-cyan btn-block" style="padding:11px; font-size:13px;">
+          Enter Dengue Risk Radar Portal
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       2. MAIN APPLICATION SHELL
+       ======================================================================== -->
+  <div id="appShell" class="hidden">
+    <!-- TOP COMMAND BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" style="width:34px; height:34px; font-size:13px;">DR</div>
+        <div>
+          <div style="font-size:14px; font-weight:900; color:var(--text-bright);">Dengue &amp; Outbreak Risk Radar: Bangladesh</div>
+          <div style="font-size:11px; color:var(--text-muted);">64 Districts · Upazila &amp; Para Micro-Zones · ESP32 Wireless Alert Network</div>
+        </div>
+        <span id="roleBadge" class="badge badge-crimson">ADMIN COMMAND CENTER</span>
+      </div>
+
+      <div class="topbar-right">
+        <div class="sync-pill" title="Firebase Realtime Database Sync Status">
+          <span id="syncDot" class="dot" style="background:var(--amber);"></span>
+          <span id="syncText">Connecting...</span>
+        </div>
+        <button id="openFbSettingsBtn" type="button" class="btn btn-sm">Firebase URL</button>
+        <button id="themeToggleBtn" type="button" class="btn btn-sm">Light Mode</button>
+        <button id="logoutBtn" type="button" class="btn btn-sm btn-crimson">Logout</button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         PORTAL A: ADMIN COMMAND CENTER (admin / admin)
+         ====================================================================== -->
+    <main id="adminView" class="container hidden">
+      <!-- National KPI Strip -->
+      <section class="kpi-grid">
+        <div class="panel kpi-card">
+          <span class="field-label" style="margin:0;">Active Admitted Cases</span>
+          <div id="kpiTotalCases" class="mono" style="font-size:24px; font-weight:900; color:var(--text-bright);">0</div>
+          <div id="kpiTotalSub" style="font-size:11px; color:var(--text-muted);">Live across 64 districts</div>
+        </div>
+        <div class="panel kpi-card">
+          <span class="field-label" style="margin:0;">72-Hour New Surge</span>
+          <div id="kpiSurge72h" class="mono" style="font-size:24px; font-weight:900; color:var(--orange);">+0</div>
+          <div style="font-size:11px; color:var(--text-muted);">Cluster detection window</div>
+        </div>
+        <div class="panel kpi-card">
+          <span class="field-label" style="margin:0;">National Bed Occupancy</span>
+          <div id="kpiBedUtil" class="mono" style="font-size:24px; font-weight:900; color:var(--cyan);">0%</div>
+          <div id="kpiBedSub" style="font-size:11px; color:var(--text-muted);">0 / 0 beds occupied</div>
+        </div>
+        <div class="panel kpi-card">
+          <span class="field-label" style="margin:0;">Active Red Zones (≥75)</span>
+          <div id="kpiDangerCount" class="mono" style="font-size:24px; font-weight:900; color:var(--crimson);">0 / 64</div>
+          <div id="kpiDangerList" style="font-size:11px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">None</div>
+        </div>
+        <div class="panel kpi-card">
+          <span class="field-label" style="margin:0;">ESP32 Siren Beacon</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="kpiBeaconDot" class="dot" style="background:var(--green);"></span>
+            <span id="kpiBeaconVal" class="mono" style="font-size:18px; font-weight:900; color:var(--green);">OFF (0)</span>
+          </div>
+          <div id="kpiBeaconTarget" style="font-size:11px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Standby</div>
+        </div>
+      </section>
+
+      <!-- Science Fair Demo Scenarios & +14-Day Forecast Bar -->
+      <section class="panel demo-bar">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:7px;">
+          <span class="field-label" style="margin:0; margin-right:4px;">Science Fair Demos:</span>
+          <button type="button" class="btn btn-sm btn-crimson" data-demo="custom_para">Custom Para / Damurhuda Surge</button>
+          <button type="button" class="btn btn-sm btn-amber" data-demo="monsoon">Heavy Monsoon Stagnation</button>
+          <button type="button" class="btn btn-sm btn-crimson" data-demo="nationwide">Nationwide Alert Drill</button>
+          <button type="button" class="btn btn-sm btn-green" data-demo="reset">Reset Baseline</button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:10px; min-width:250px;">
+          <span class="field-label" style="margin:0; white-space:nowrap;">+14-Day Forecast:</span>
+          <input id="forecastSlider" type="range" min="0" max="14" value="0" style="flex:1; accent-color:var(--cyan);" />
+          <span id="forecastLabel" class="badge badge-cyan mono">Day +0</span>
+        </div>
+      </section>
+
+      <!-- Main Admin Split: Multi-Zoom Map (Left) + Tabbed Inspector (Right) -->
+      <section class="admin-main-grid">
+        <!-- LEFT: Multi-Zoom Outbreak Radar & Para Mic Map -->
+        <div class="panel map-panel">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+            <div>
+              <h2 style="font-size:15px; font-weight:800; color:var(--text-bright);">Bangladesh Multi-Zoom Outbreak Radar &amp; Para Mic Map</h2>
+              <div style="font-size:11px; color:var(--text-muted);">Zoom Out: 64 Districts · Mid Zoom: Upazila Zones · Zoom In: Para Red/Blue Zones &amp; Community Mic Sirens</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="zoomChuadangaDistBtn" type="button" class="btn btn-sm">Chuadanga Upazilas</button>
+              <button id="zoomChuadangaBtn" type="button" class="btn btn-sm btn-cyan">Darshana &amp; Para Mics</button>
+              <button id="zoomAllBdBtn" type="button" class="btn btn-sm">All Bangladesh</button>
+            </div>
+          </div>
+
+          <div class="map-legend">
+            <div class="legend-items">
+              <span class="legend-item"><span class="dot" style="background:var(--blue);"></span>Blue Zone (Safe &lt;40)</span>
+              <span class="legend-item"><span class="dot" style="background:var(--amber);"></span>Watch (40–64)</span>
+              <span class="legend-item"><span class="dot" style="background:var(--orange);"></span>High (65–74)</span>
+              <span class="legend-item"><span class="dot" style="background:var(--crimson);"></span>Red Zone (≥75)</span>
+              <span class="legend-item" style="color:var(--cyan);">📢 Para Mic / Siren</span>
+            </div>
+            <span class="mono" style="color:var(--cyan); font-size:10px;">- - - Para to Hospital Trace</span>
+          </div>
+
+          <div class="map-wrap">
+            <div class="map-layer-switcher" role="group" aria-label="Map Layer Switcher">
+              <button type="button" class="layer-btn active" data-map-layer="osm">OSM Street</button>
+              <button type="button" class="layer-btn" data-map-layer="satellite">Satellite</button>
+            </div>
+            <div id="adminZoomHud" class="map-zoom-hud">
+              <span class="dot" style="background:var(--cyan);"></span>
+              <span id="adminZoomHudText">Layer 1 · National (64 Districts) · Zoom 7</span>
+            </div>
+            <div id="adminMap" class="map-canvas"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Tabbed Command Inspector -->
+        <div class="panel">
+          <div class="tabs-nav">
+            <button type="button" class="tab-btn active" data-admin-tab="drilldown">Drill-Down (64)</button>
+            <button type="button" class="tab-btn" data-admin-tab="alerts">Warnings &amp; ESP32</button>
+            <button type="button" class="tab-btn" data-admin-tab="weather">Weather &amp; Rain</button>
+          </div>
+
+          <!-- TAB 1: 64-DISTRICT & 4-LEVEL DRILL-DOWN EXPLORER -->
+          <div id="tab-drilldown" class="tab-body">
+            <div style="display:flex; gap:8px;">
+              <input id="districtSearch" class="input" type="text" placeholder="Search all 64 districts or division..." />
+              <select id="divisionFilter" class="select" style="width:145px; flex-shrink:0;">
+                <option value="ALL">All Divisions</option>
+                <option value="Dhaka">Dhaka</option>
+                <option value="Chattogram">Chattogram</option>
+                <option value="Khulna">Khulna</option>
+                <option value="Rajshahi">Rajshahi</option>
+                <option value="Rangpur">Rangpur</option>
+                <option value="Barishal">Barishal</option>
+                <option value="Sylhet">Sylhet</option>
+                <option value="Mymensingh">Mymensingh</option>
+              </select>
+            </div>
+
+            <div id="districtList" class="scroll-list"></div>
+
+            <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                <div>
+                  <span id="selDistBadge" class="badge badge-blue">BLUE ZONE</span>
+                  <h3 id="selDistTitle" style="font-size:15px; font-weight:800; color:var(--text-bright); margin-top:4px;">Chuadanga</h3>
+                  <div id="selDistHosp" style="font-size:11px; color:var(--text-muted);">Chuadanga Sadar Hospital</div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-size:10px; font-weight:800; color:var(--text-muted);">RISK SCORE</div>
+                  <div id="selDistScore" class="mono" style="font-size:26px; font-weight:800; color:var(--blue);">0</div>
+                </div>
+              </div>
+
+              <div class="crumb-bar" id="drillBreadcrumb">Chuadanga &gt; Damurhuda &gt; Darshana &gt; Custom Para</div>
+              <div class="form-grid-3">
+                <div>
+                  <label class="field-label" for="drillUpazila">Upazila</label>
+                  <select id="drillUpazila" class="select" style="padding:6px 8px; font-size:12px;"></select>
+                </div>
+                <div>
+                  <label class="field-label" for="drillWard">Union / Ward</label>
+                  <select id="drillWard" class="select" style="padding:6px 8px; font-size:12px;"></select>
+                </div>
+                <div>
+                  <label class="field-label" for="drillPara">Para / Area</label>
+                  <select id="drillPara" class="select" style="padding:6px 8px; font-size:12px;"></select>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
+                <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:7px;">
+                  <div style="font-size:10px; color:var(--text-muted);">ADMITTED</div>
+                  <div id="selDistAdmitted" class="mono" style="font-size:15px; font-weight:800;">0</div>
+                </div>
+                <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:7px;">
+                  <div style="font-size:10px; color:var(--text-muted);">72H SURGE</div>
+                  <div id="selDist72h" class="mono" style="font-size:15px; font-weight:800; color:var(--orange);">+0</div>
+                </div>
+                <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:7px;">
+                  <div style="font-size:10px; color:var(--text-muted);">BED LOAD</div>
+                  <div id="selDistBedPct" class="mono" style="font-size:15px; font-weight:800;">0%</div>
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:4px;">
+                  <span style="color:var(--text-muted);">Hospital Bed Utilization</span>
+                  <span id="selDistBedCount" class="mono" style="font-weight:700;">0 / 0</span>
+                </div>
+                <div class="progress-track">
+                  <div id="selDistBedBar" class="progress-fill" style="width:0%; background:var(--cyan);"></div>
+                </div>
+              </div>
+
+              <button id="triggerAreaAlertBtn" type="button" class="btn btn-crimson btn-block">
+                📢 Sound Para Mic / Siren &amp; ESP32 Beacon for Selected Area
+              </button>
+
+              <div>
+                <div class="field-label">Patient Records in Selected District / Area</div>
+                <div id="drillPatientsList" class="scroll-list" style="max-height:140px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: AUTOMATED WARNINGS & UNIFIED ESP32 ALERT CONTROLLER -->
+          <div id="tab-alerts" class="tab-body hidden">
+            <div class="card" style="display:flex; flex-direction:column; gap:10px; border-color:var(--border-strong);">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div>
+                  <h3 style="font-size:13px; font-weight:800; color:var(--text-bright);">Unified ESP32 Wireless Alert Beacon</h3>
+                  <div class="mono" style="font-size:10px; color:var(--cyan);">/alerts/beacon_light.json &amp; /alerts/active_target.json</div>
+                </div>
+                <span id="espStatusBadge" class="badge badge-green">OFF (0)</span>
+              </div>
+
+              <div class="form-grid-2">
+                <button id="manualBeaconToggleBtn" type="button" class="btn btn-crimson">Manual Beacon ON (1)</button>
+                <label class="switch-row">
+                  <span style="font-size:11px; font-weight:700;">Auto-Trigger Mode</span>
+                  <input id="autoTriggerToggle" type="checkbox" checked />
+                </label>
+              </div>
+
+              <button id="nationwideAlertBtn" type="button" class="btn btn-crimson btn-block" style="padding:10px; letter-spacing:0.04em;">
+                NATIONWIDE EMERGENCY ALERT (ALL 64 DISTRICTS)
+              </button>
+
+              <button id="silenceAlertBtn" type="button" class="btn btn-green btn-block">
+                Clear Active Alert &amp; Turn Beacon OFF (0)
+              </button>
+            </div>
+
+            <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="font-size:13px; font-weight:800; color:var(--text-bright);">Automated System Warnings</h3>
+                <span id="autoWarnCountBadge" class="badge badge-crimson">0 ACTIVE</span>
+              </div>
+              <div style="font-size:11px; color:var(--text-muted);">
+                Triggers automatically on ≥4 cases/72h cluster, Risk Score ≥75, Bed Load ≥80%, or Heavy Rain ≥25mm.
+              </div>
+              <div id="autoWarningsList" class="scroll-list" style="max-height:190px;"></div>
+            </div>
+
+            <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+              <h3 style="font-size:13px; font-weight:800; color:var(--text-bright);">Alert Action History Log</h3>
+              <div id="alertHistoryList" class="scroll-list" style="max-height:175px;"></div>
+            </div>
+          </div>
+
+          <!-- TAB 3: WEATHER & RAINFALL STAGNATION INTELLIGENCE -->
+          <div id="tab-weather" class="tab-body hidden">
+            <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+              <h3 style="font-size:13px; font-weight:800; color:var(--text-bright);">Rainfall Stagnation Risk Simulator</h3>
+              <div style="font-size:11px; color:var(--text-muted);">
+                Brief light rain (&lt;15mm) evaporates quickly with low breeding impact. Sustained heavy rain (≥25mm) causes standing water pooling and Aedes mosquito breeding surges.
+              </div>
+              <div>
+                <label class="field-label" for="weatherDistrictSelect">Select District</label>
+                <select id="weatherDistrictSelect" class="select"></select>
+              </div>
+              <div>
+                <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:5px;">
+                  <span>24h Rainfall Intensity</span>
+                  <span id="weatherSliderVal" class="mono" style="color:var(--cyan);">12 mm</span>
+                </div>
+                <input id="weatherRainSlider" type="range" min="0" max="90" value="12" style="width:100%; accent-color:var(--cyan);" />
+              </div>
+              <div id="weatherAdvisoryBox" style="padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-input); font-size:12px;"></div>
+              <button id="applyRainBtn" type="button" class="btn btn-cyan btn-block">
+                Save Rainfall Telemetry &amp; Sync Firebase
+              </button>
+            </div>
+
+            <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+              <h3 style="font-size:13px; font-weight:800; color:var(--text-bright);">High-Rainfall Stagnation Watchlist (≥25mm)</h3>
+              <div id="rainWatchlist" class="scroll-list" style="max-height:220px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================================================================
+         PORTAL B: INSTITUTION / HOSPITAL PORTAL (inst / inst)
+         ====================================================================== -->
+    <main id="instView" class="container hidden">
+      <section class="inst-grid">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <!-- Form 1: Register New Dengue Patient -->
+          <div class="panel" style="padding:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <div>
+                <h2 style="font-size:16px; font-weight:800; color:var(--text-bright);">Register New Dengue Patient</h2>
+                <div style="font-size:12px; color:var(--text-muted);">Micro-level residential logging updates national risk scores and para zones immediately</div>
+              </div>
+              <span class="badge badge-cyan">LIVE INTAKE</span>
+            </div>
+
+            <form id="patientForm" style="display:flex; flex-direction:column; gap:11px;">
+              <div class="form-grid-3">
+                <div>
+                  <label class="field-label" for="ptName">Patient Name</label>
+                  <input id="ptName" class="input" type="text" required placeholder="e.g., Rafiqul Islam" />
+                </div>
+                <div>
+                  <label class="field-label" for="ptAge">Age</label>
+                  <input id="ptAge" class="input mono" type="number" min="1" max="110" required value="26" />
+                </div>
+                <div>
+                  <label class="field-label" for="ptStatus">Clinical Status</label>
+                  <select id="ptStatus" class="select">
+                    <option value="Admitted">Admitted</option>
+                    <option value="Confirmed">Confirmed (NS1+)</option>
+                    <option value="Symptomatic">Symptomatic</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div>
+                  <label class="field-label" for="ptDistrict">District (All 64)</label>
+                  <select id="ptDistrict" class="select"></select>
+                </div>
+                <div>
+                  <label class="field-label" for="ptUpazila">Upazila</label>
+                  <select id="ptUpazila" class="select"></select>
+                </div>
+              </div>
+
+              <div id="customUpazilaWrap" class="hidden">
+                <label class="field-label" for="ptCustomUpazila">Custom Upazila Name</label>
+                <input id="ptCustomUpazila" class="input" type="text" placeholder="Enter upazila name" />
+              </div>
+
+              <div class="form-grid-2">
+                <div>
+                  <label class="field-label" for="ptWard">Union / Ward</label>
+                  <input id="ptWard" class="input" type="text" required placeholder="e.g., Darshana" />
+                </div>
+                <div>
+                  <label class="field-label" for="ptPara">Para / House Area</label>
+                  <input id="ptPara" class="input" type="text" required placeholder="e.g., Custom Para" />
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label" for="ptHospital">Admitting Hospital / Health Complex</label>
+                <input id="ptHospital" class="input" type="text" required placeholder="e.g., Damurhuda Upazila Health Complex" />
+              </div>
+
+              <button type="submit" class="btn btn-cyan btn-block" style="padding:10px;">
+                Submit Patient Entry &amp; Sync to Firebase
+              </button>
+            </form>
+          </div>
+
+          <!-- Form 2: Update Hospital Bed & Admission Status -->
+          <div class="panel" style="padding:18px;">
+            <h2 style="font-size:16px; font-weight:800; color:var(--text-bright); margin-bottom:4px;">Update Hospital Bed &amp; Admission Status</h2>
+            <div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Keep district hospital capacity current so Admin receives automatic bed shortage warnings</div>
+
+            <form id="bedForm" style="display:flex; flex-direction:column; gap:11px;">
+              <div>
+                <label class="field-label" for="bedDistrictSelect">Select District Hospital (All 64)</label>
+                <select id="bedDistrictSelect" class="select"></select>
+              </div>
+              <div class="form-grid-2">
+                <div>
+                  <label class="field-label" for="bedTotalInput">Total Hospital Beds</label>
+                  <input id="bedTotalInput" class="input mono" type="number" min="10" max="5000" required />
+                </div>
+                <div>
+                  <label class="field-label" for="bedOccupiedInput">Occupied Beds</label>
+                  <input id="bedOccupiedInput" class="input mono" type="number" min="0" max="5000" required />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div>
+                  <label class="field-label" for="bedAdmittedInput">Dengue Admitted Cases</label>
+                  <input id="bedAdmittedInput" class="input mono" type="number" min="0" max="3000" required />
+                </div>
+                <div>
+                  <label class="field-label" for="bedNew72Input">New Cases (Last 72h)</label>
+                  <input id="bedNew72Input" class="input mono" type="number" min="0" max="1000" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-green btn-block" style="padding:10px;">
+                Save Hospital Capacity to Firebase
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- RIGHT: Live Hospital Summary & Recent Patients Table -->
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="panel" style="padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <h3 style="font-size:14px; font-weight:800; color:var(--text-bright);">Selected Hospital Capacity Overview</h3>
+              <span id="instBeaconTag" class="badge badge-green">ESP32 BEACON: OFF</span>
+            </div>
+            <div id="instHospOverview" class="card"></div>
+          </div>
+
+          <div class="panel" style="padding:16px;">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+              <h3 style="font-size:14px; font-weight:800; color:var(--text-bright);">Recently Reported Patient Entries</h3>
+              <span id="instPatientCount" class="badge badge-cyan">0 RECORDS</span>
+            </div>
+            <div class="data-table-wrap" style="max-height:460px; overflow-y:auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Patient</th>
+                    <th>Status</th>
+                    <th>Micro-Location</th>
+                    <th>Hospital</th>
+                  </tr>
+                </thead>
+                <tbody id="instPatientsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================================================================
+         PORTAL C: USER / CITIZEN PUBLIC PORTAL (user / user - READ ONLY)
+         ====================================================================== -->
+    <main id="userView" class="container hidden">
+      <section id="citizenPushBanner" class="push-banner hidden">
+        <div style="display:flex; align-items:flex-start; gap:12px;">
+          <span class="badge badge-crimson blink-badge" style="font-size:11px; padding:5px 10px;">LIVE ALERT</span>
+          <div>
+            <div id="citizenPushTitle" style="font-size:15px; font-weight:800; color:var(--text-bright);">
+              EMERGENCY DENGUE ALERT FOR YOUR AREA
+            </div>
+            <div id="citizenPushReason" style="font-size:12px; color:var(--text-main); margin-top:3px;">
+              Elevated dengue cases detected. Clear standing water, use mosquito nets day and night, and test early if fever occurs.
+            </div>
+            <div id="citizenPushMeta" class="mono" style="font-size:11px; color:var(--text-muted); margin-top:4px;"></div>
+          </div>
+        </div>
+        <div class="badge badge-crimson beacon-pulse" style="padding:6px 12px;">COMMUNITY SIREN ACTIVE</div>
+      </section>
+
+      <section class="panel" style="padding:16px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+          <div>
+            <h2 style="font-size:15px; font-weight:800; color:var(--text-bright);">Check Your Neighborhood Dengue Status</h2>
+            <div style="font-size:12px; color:var(--text-muted);">Select your District, Upazila, Ward, and Para to view real-time local risk, hospital beds, and rainfall stagnation warnings</div>
+          </div>
+          <span class="badge badge-cyan">AUTO-SYNC EVERY 3s</span>
+        </div>
+        <div class="area-selector-grid">
+          <div>
+            <label class="field-label" for="citDistrict">District</label>
+            <select id="citDistrict" class="select"></select>
+          </div>
+          <div>
+            <label class="field-label" for="citUpazila">Upazila</label>
+            <select id="citUpazila" class="select"></select>
+          </div>
+          <div>
+            <label class="field-label" for="citWard">Union / Ward</label>
+            <select id="citWard" class="select"></select>
+          </div>
+          <div>
+            <label class="field-label" for="citPara">Para / Neighborhood</label>
+            <select id="citPara" class="select"></select>
+          </div>
+        </div>
+      </section>
+
+      <section class="citizen-cards-grid">
+        <div class="panel" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="field-label" style="margin:0;">Local Dengue Risk Score</span>
+            <span id="citRiskBadge" class="badge badge-blue">SAFE</span>
+          </div>
+          <div style="display:flex; align-items:baseline; gap:10px;">
+            <span id="citRiskScore" class="mono" style="font-size:34px; font-weight:800; color:var(--blue);">0</span>
+            <span class="mono" style="font-size:12px; color:var(--text-muted);">/ 100</span>
+          </div>
+          <div class="progress-track">
+            <div id="citRiskBar" class="progress-fill" style="width:0%; background:var(--blue);"></div>
+          </div>
+          <div id="citClusterDetail" style="font-size:12px; color:var(--text-main);"></div>
+        </div>
+
+        <div class="panel" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="field-label" style="margin:0;">Nearby Hospital Bed Availability</span>
+            <span id="citBedBadge" class="badge badge-cyan">AVAILABLE</span>
+          </div>
+          <div id="citHospitalName" style="font-size:14px; font-weight:800; color:var(--text-bright);">Hospital Name</div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
+            <div class="card" style="padding:8px;">
+              <div style="font-size:10px; color:var(--text-muted);">FREE BEDS</div>
+              <div id="citFreeBeds" class="mono" style="font-size:18px; font-weight:800; color:var(--green);">0</div>
+            </div>
+            <div class="card" style="padding:8px;">
+              <div style="font-size:10px; color:var(--text-muted);">OCCUPIED</div>
+              <div id="citOccBeds" class="mono" style="font-size:18px; font-weight:800;">0</div>
+            </div>
+            <div class="card" style="padding:8px;">
+              <div style="font-size:10px; color:var(--text-muted);">TOTAL</div>
+              <div id="citTotBeds" class="mono" style="font-size:18px; font-weight:800;">0</div>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div id="citBedBar" class="progress-fill" style="width:0%; background:var(--cyan);"></div>
+          </div>
+        </div>
+
+        <div class="panel" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="field-label" style="margin:0;">Rainfall &amp; Water Stagnation Risk</span>
+            <span id="citRainBadge" class="badge badge-green">LOW STAGNATION</span>
+          </div>
+          <div style="display:flex; align-items:baseline; gap:8px;">
+            <span id="citRainMm" class="mono" style="font-size:32px; font-weight:800; color:var(--cyan);">0 mm</span>
+            <span style="font-size:12px; color:var(--text-muted);">in last 24h</span>
+          </div>
+          <div id="citRainAdvice" style="font-size:12px; color:var(--text-main); line-height:1.5;"></div>
+        </div>
+      </section>
+
+      <section class="panel map-panel">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <h3 style="font-size:15px; font-weight:800; color:var(--text-bright);">Public Outbreak &amp; Para Zone Radar Map (Read-Only)</h3>
+            <div style="font-size:11px; color:var(--text-muted);">Zoom in to inspect your Upazila, Para Red/Blue Zones, and Community Mic status</div>
+          </div>
+          <button id="citFocusAreaBtn" type="button" class="btn btn-sm btn-cyan">Focus My Selected Para</button>
+        </div>
+        <div class="map-wrap">
+          <div class="map-layer-switcher" role="group" aria-label="Map Layer Switcher">
+            <button type="button" class="layer-btn active" data-map-layer="osm">OSM Street</button>
+            <button type="button" class="layer-btn" data-map-layer="satellite">Satellite</button>
+          </div>
+          <div id="userZoomHud" class="map-zoom-hud">
+            <span class="dot" style="background:var(--cyan);"></span>
+            <span id="userZoomHudText">Layer 1 · National View · Zoom 7</span>
+          </div>
+          <div id="userMap" class="map-canvas" style="height:450px;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========================================================================
+       3. FIREBASE SETTINGS MODAL
+       ======================================================================== -->
+  <div id="fbSettingsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="font-size:15px; font-weight:800; color:var(--text-bright);">Firebase Realtime Database Settings</h3>
+        <button id="closeFbModalBtn" type="button" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <div style="font-size:12px; color:var(--text-muted);">
+        Uses native REST API <span class="mono">fetch()</span> with no Firebase SDK or API key. Ensure your Realtime Database Rules allow read and write access for testing.
+      </div>
+      <div>
+        <label class="field-label" for="fbUrlInput">Realtime Database Base URL</label>
+        <input id="fbUrlInput" class="input mono" type="url" style="font-size:12px;" />
+      </div>
+      <div class="card mono" style="font-size:11px; color:var(--cyan); line-height:1.6;">
+        State Path: /radar_state.json<br/>
+        ESP32 Beacon: /alerts/beacon_light.json<br/>
+        Target Meta: /alerts/active_target.json
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button id="resetFbUrlBtn" type="button" class="btn btn-sm">Reset Default URL</button>
+        <button id="saveFbUrlBtn" type="button" class="btn btn-sm btn-cyan">Save &amp; Sync Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       4. IN-APP TOAST NOTIFICATION
+       ======================================================================== -->
+  <div id="toastBar" class="toast-bar hidden">
+    <span id="toastMsg">Ready</span>
+    <button id="toastCloseBtn" type="button" class="btn btn-sm btn-ghost" style="min-height:24px; padding:2px 8px;">OK</button>
+  </div>
+
+  <!-- ========================================================================
+       5. APPLICATION JAVASCRIPT ENGINE
+       ======================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ----------------------------------------------------------------------
+         CONSTANTS & PRE-CONFIGURED FIREBASE URL
+         ---------------------------------------------------------------------- */
+      const DEFAULT_FIREBASE_URL = "https://dengue-risk-radar-default-rtdb.asia-southeast1.firebasedatabase.app";
+      const LS_STATE_KEY = "bd_dengue_radar_state_v5";
+      const LS_BEACON_KEY = "bd_dengue_radar_beacon_v5";
+      const LS_TARGET_KEY = "bd_dengue_radar_target_v5";
+      const LS_FB_URL_KEY = "bd_dengue_radar_fburl_v5";
+      const LS_THEME_KEY = "bd_dengue_radar_theme_v5";
+
+      /* ----------------------------------------------------------------------
+         ALL 64 OFFICIAL DISTRICTS OF BANGLADESH
+         [id, name, division, lat, lon, hospitalName, totalBeds, occBeds, admitted, confirmed, symptomatic, new72h, rainMm]
+         ---------------------------------------------------------------------- */
+      const RAW_64_DISTRICTS = [
+        // Dhaka Division (13)
+        ['dhaka', 'Dhaka', 'Dhaka', 23.8103, 90.4125, 'Dhaka Medical & Mugda Hospital', 1200, 880, 148, 112, 36, 18, 18],
+        ['gazipur', 'Gazipur', 'Dhaka', 23.9999, 90.4203, 'Shaheed Tajuddin Ahmad MCH', 500, 320, 44, 32, 12, 6, 14],
+        ['narayanganj', 'Narayanganj', 'Dhaka', 23.6238, 90.5000, 'Narayanganj 300-Bed Hospital', 300, 210, 38, 28, 10, 5, 16],
+        ['narsingdi', 'Narsingdi', 'Dhaka', 23.9322, 90.7154, 'Narsingdi Sadar Hospital', 250, 130, 18, 12, 6, 2, 11],
+        ['munshiganj', 'Munshiganj', 'Dhaka', 23.5422, 90.5305, 'Munshiganj General Hospital', 250, 125, 16, 11, 5, 2, 12],
+        ['manikganj', 'Manikganj', 'Dhaka', 23.8644, 90.0047, 'Manikganj 250-Bed Hospital', 250, 135, 15, 10, 5, 2, 10],
+        ['tangail', 'Tangail', 'Dhaka', 24.2513, 89.9167, 'Tangail General Hospital', 250, 150, 22, 16, 6, 3, 13],
+        ['kishoreganj', 'Kishoreganj', 'Dhaka', 24.4449, 90.7766, 'Shaheed Syed Nazrul Islam MCH', 350, 185, 20, 14, 6, 3, 15],
+        ['faridpur', 'Faridpur', 'Dhaka', 23.6070, 89.8429, 'Faridpur Medical College Hospital', 500, 310, 36, 25, 11, 4, 14],
+        ['gopalganj', 'Gopalganj', 'Dhaka', 23.0051, 89.8266, 'Gopalganj 250-Bed General Hospital', 250, 120, 14, 9, 5, 2, 11],
+        ['madaripur', 'Madaripur', 'Dhaka', 23.1641, 90.1897, 'Madaripur Sadar Hospital', 250, 118, 13, 9, 4, 2, 12],
+        ['rajbari', 'Rajbari', 'Dhaka', 23.7574, 89.6445, 'Rajbari Sadar Hospital', 150, 72, 10, 7, 3, 1, 9],
+        ['shariatpur', 'Shariatpur', 'Dhaka', 23.2423, 90.4348, 'Shariatpur Sadar Hospital', 150, 76, 11, 7, 4, 1, 10],
+
+        // Chattogram Division (11)
+        ['chattogram', 'Chattogram', 'Chattogram', 22.3569, 91.7832, 'Chattogram Medical College Hospital', 1000, 690, 96, 72, 24, 12, 22],
+        ['coxsbazar', "Cox's Bazar", 'Chattogram', 21.4272, 92.0058, "Cox's Bazar 250-Bed District Hospital", 250, 165, 28, 20, 8, 4, 24],
+        ['cumilla', 'Cumilla', 'Chattogram', 23.4607, 91.1809, 'Cumilla Medical College Hospital', 500, 290, 34, 24, 10, 4, 15],
+        ['brahmanbaria', 'Brahmanbaria', 'Chattogram', 23.9571, 91.1119, 'Brahmanbaria 250-Bed General Hospital', 250, 135, 17, 11, 6, 2, 12],
+        ['chandpur', 'Chandpur', 'Chattogram', 23.2333, 90.6713, 'Chandpur 250-Bed General Hospital', 250, 142, 19, 13, 6, 2, 14],
+        ['noakhali', 'Noakhali', 'Chattogram', 22.8696, 91.0994, 'Noakhali 250-Bed General Hospital', 250, 148, 21, 15, 6, 3, 17],
+        ['feni', 'Feni', 'Chattogram', 23.0159, 91.3976, 'Feni 250-Bed General Hospital', 250, 132, 16, 11, 5, 2, 16],
+        ['lakshmipur', 'Lakshmipur', 'Chattogram', 22.9425, 90.8412, 'Lakshmipur Sadar Hospital', 150, 84, 12, 8, 4, 1, 14],
+        ['rangamati', 'Rangamati', 'Chattogram', 22.7324, 92.2985, 'Rangamati General Hospital', 150, 74, 9, 6, 3, 1, 19],
+        ['khagrachhari', 'Khagrachhari', 'Chattogram', 23.1193, 91.9847, 'Khagrachhari District Sadar Hospital', 150, 68, 8, 5, 3, 1, 18],
+        ['bandarban', 'Bandarban', 'Chattogram', 22.1953, 92.2184, 'Bandarban Sadar Hospital', 100, 52, 7, 5, 2, 1, 20],
+
+        // Khulna Division (10)
+        ['chuadanga', 'Chuadanga', 'Khulna', 23.6402, 88.8418, 'Chuadanga Sadar & Damurhuda UHC', 250, 145, 26, 18, 8, 4, 14],
+        ['khulna', 'Khulna', 'Khulna', 22.8456, 89.5403, 'Khulna Medical College Hospital', 500, 315, 42, 30, 12, 5, 16],
+        ['jashore', 'Jashore', 'Khulna', 23.1634, 89.2182, 'Jashore 250-Bed General Hospital', 250, 158, 25, 18, 7, 3, 13],
+        ['kushtia', 'Kushtia', 'Khulna', 23.9013, 89.1205, 'Kushtia 250-Bed General Hospital', 250, 146, 22, 15, 7, 3, 12],
+        ['meherpur', 'Meherpur', 'Khulna', 23.7622, 88.6318, 'Meherpur 250-Bed General Hospital', 200, 96, 12, 8, 4, 2, 11],
+        ['jhenaidah', 'Jhenaidah', 'Khulna', 23.5448, 89.1539, 'Jhenaidah Sadar Hospital', 250, 130, 18, 12, 6, 2, 11],
+        ['magura', 'Magura', 'Khulna', 23.4873, 89.4199, 'Magura 250-Bed Hospital', 200, 94, 11, 7, 4, 1, 10],
+        ['narail', 'Narail', 'Khulna', 23.1725, 89.5127, 'Narail Sadar Hospital', 150, 74, 9, 6, 3, 1, 10],
+        ['satkhira', 'Satkhira', 'Khulna', 22.7185, 89.0705, 'Satkhira Medical College Hospital', 350, 195, 24, 17, 7, 3, 15],
+        ['bagerhat', 'Bagerhat', 'Khulna', 22.6516, 89.7859, 'Bagerhat 250-Bed District Hospital', 250, 122, 15, 10, 5, 2, 14],
+
+        // Rajshahi Division (8)
+        ['rajshahi', 'Rajshahi', 'Rajshahi', 24.3745, 88.6042, 'Rajshahi Medical College Hospital', 900, 520, 54, 38, 16, 6, 12],
+        ['bogura', 'Bogura', 'Rajshahi', 24.8465, 89.3773, 'Shaheed Ziaur Rahman MCH', 500, 280, 31, 22, 9, 4, 11],
+        ['pabna', 'Pabna', 'Rajshahi', 24.0064, 89.2372, 'Pabna 250-Bed General Hospital', 250, 138, 19, 13, 6, 2, 10],
+        ['sirajganj', 'Sirajganj', 'Rajshahi', 24.4534, 89.7007, 'Sirajganj 250-Bed Bangamata Hospital', 250, 134, 17, 12, 5, 2, 11],
+        ['natore', 'Natore', 'Rajshahi', 24.4206, 89.0003, 'Natore Sadar Hospital', 150, 78, 10, 7, 3, 1, 9],
+        ['naogaon', 'Naogaon', 'Rajshahi', 24.7936, 88.9318, 'Naogaon 250-Bed General Hospital', 250, 124, 14, 9, 5, 2, 10],
+        ['chapainawabganj', 'Chapainawabganj', 'Rajshahi', 24.5965, 88.2775, 'Chapainawabganj 250-Bed Hospital', 250, 118, 13, 9, 4, 1, 9],
+        ['joypurhat', 'Joypurhat', 'Rajshahi', 25.0968, 89.0227, 'Joypurhat 250-Bed General Hospital', 200, 92, 10, 7, 3, 1, 9],
+
+        // Rangpur Division (8)
+        ['rangpur', 'Rangpur', 'Rangpur', 25.7439, 89.2752, 'Rangpur Medical College Hospital', 700, 370, 35, 24, 11, 4, 13],
+        ['dinajpur', 'Dinajpur', 'Rangpur', 25.6217, 88.6354, 'M Abdur Rahim Medical College Hospital', 500, 245, 22, 15, 7, 3, 12],
+        ['gaibandha', 'Gaibandha', 'Rangpur', 25.3288, 89.5281, 'Gaibandha General Hospital', 200, 98, 11, 7, 4, 1, 11],
+        ['kurigram', 'Kurigram', 'Rangpur', 25.8054, 89.6362, 'Kurigram 250-Bed General Hospital', 250, 116, 12, 8, 4, 1, 13],
+        ['lalmonirhat', 'Lalmonirhat', 'Rangpur', 25.9165, 89.4532, 'Lalmonirhat Sadar Hospital', 150, 70, 8, 5, 3, 1, 12],
+        ['nilphamari', 'Nilphamari', 'Rangpur', 25.9318, 88.8560, 'Nilphamari 250-Bed General Hospital', 200, 96, 10, 7, 3, 1, 11],
+        ['panchagarh', 'Panchagarh', 'Rangpur', 26.3411, 88.5542, 'Panchagarh Modern Sadar Hospital', 150, 66, 7, 4, 3, 1, 12],
+        ['thakurgaon', 'Thakurgaon', 'Rangpur', 26.0337, 88.4617, 'Thakurgaon 250-Bed General Hospital', 200, 94, 9, 6, 3, 1, 11],
+
+        // Barishal Division (6)
+        ['barishal', 'Barishal', 'Barishal', 22.7010, 90.3535, 'Sher-e-Bangla Medical College Hospital', 650, 415, 52, 37, 15, 6, 19],
+        ['bhola', 'Bhola', 'Barishal', 22.6859, 90.6482, 'Bhola 250-Bed General Hospital', 250, 138, 18, 12, 6, 2, 18],
+        ['patuakhali', 'Patuakhali', 'Barishal', 22.3596, 90.3299, 'Patuakhali Medical College Hospital', 350, 196, 24, 17, 7, 3, 19],
+        ['pirojpur', 'Pirojpur', 'Barishal', 22.5841, 89.9720, 'Pirojpur District Hospital', 150, 84, 12, 8, 4, 2, 16],
+        ['barguna', 'Barguna', 'Barishal', 22.1592, 90.1256, 'Barguna 250-Bed General Hospital', 200, 114, 15, 10, 5, 2, 18],
+        ['jhalokati', 'Jhalokati', 'Barishal', 22.6406, 90.1987, 'Jhalokati Sadar Hospital', 150, 76, 10, 7, 3, 1, 16],
+
+        // Sylhet Division (4)
+        ['sylhet', 'Sylhet', 'Sylhet', 24.8949, 91.8687, 'MAG Osmani Medical College Hospital', 700, 390, 36, 25, 11, 4, 21],
+        ['moulvibazar', 'Moulvibazar', 'Sylhet', 24.4829, 91.7774, 'Moulvibazar 250-Bed Hospital', 250, 126, 14, 9, 5, 2, 19],
+        ['habiganj', 'Habiganj', 'Sylhet', 24.3749, 91.4155, 'Habiganj 250-Bed District Hospital', 250, 130, 15, 10, 5, 2, 17],
+        ['sunamganj', 'Sunamganj', 'Sylhet', 25.0658, 91.3950, 'Sunamganj 250-Bed District Hospital', 250, 122, 13, 9, 4, 2, 20],
+
+        // Mymensingh Division (4)
+        ['mymensingh', 'Mymensingh', 'Mymensingh', 24.7471, 90.4203, 'Mymensingh Medical College Hospital', 750, 440, 46, 33, 13, 5, 16],
+        ['jamalpur', 'Jamalpur', 'Mymensingh', 24.9375, 89.9378, 'Jamalpur 250-Bed General Hospital', 250, 136, 17, 12, 5, 2, 13],
+        ['netrokona', 'Netrokona', 'Mymensingh', 24.8709, 90.7279, 'Netrokona Sadar Hospital', 200, 98, 12, 8, 4, 1, 15],
+        ['sherpur', 'Sherpur', 'Mymensingh', 25.0205, 90.0153, 'Sherpur 250-Bed District Hospital', 200, 94, 11, 7, 4, 1, 14]
+      ];
+
+      /* ----------------------------------------------------------------------
+         4-LEVEL MICRO-GEOGRAPHY HIERARCHY & ACCURATE SUB-COORDINATES
+         ---------------------------------------------------------------------- */
+      const DETAILED_HIERARCHY = {
+        chuadanga: {
+          'Damurhuda': {
+            'Darshana': ['Custom Para', 'Darshana Bazar Para', 'Railgate Para', 'Joynagar', 'Station Para'],
+            'Damurhuda Sadar': ['Hospital Para', 'Bazar Para']
+          },
+          'Chuadanga Sadar': {
+            'Ward 1': ['Hospital Para', 'Court Para'],
+            'Ward 2': ['College Para', 'Railbazar']
+          },
+          'Alamdanga': {
+            'Pourashava': ['Station Road', 'College Para']
+          },
+          'Jibannagar': {
+            'Uthali': ['Uthali Bazar', 'Mandartola']
+          }
+        },
+        dhaka: {
+          'Dhanmondi': { 'Ward 15': ['Satmasjid Road', 'Jigatola', 'Lake Circus'] },
+          'Mirpur': { 'Ward 10': ['Mirpur 10 Circle', 'Kazipara', 'Shewrapara'] },
+          'Uttara': { 'Sector 7': ['Lake Drive', 'Azampur', 'Sector 4'] }
+        },
+        chattogram: {
+          'Panchlaish': { 'Ward 16': ['Chawkbazar', 'GEC Circle', 'Mehedibag'] },
+          'Halishahar': { 'Ward 26': ['Block A', 'Block G', 'Boropole'] }
+        },
+        khulna: {
+          'Sonadanga': { 'Ward 17': ['Residential Area', 'Gollamari'] },
+          'Khalishpur': { 'Ward 12': ['BIDC Road', 'New Market'] }
+        },
+        jashore: {
+          'Jashore Sadar': { 'Ward 4': ['Railgate', 'Bejpara'] },
+          'Benapole': { 'Port Ward': ['Bazar Para', 'Checkpost'] }
+        },
+        kushtia: {
+          'Kushtia Sadar': { 'Ward 3': ['Court Para', 'Mojompur'] },
+          'Kumarkhali': { 'Pourashava': ['Station Para', 'Bazar Road'] }
+        },
+        rajshahi: {
+          'Boalia': { 'Ward 12': ['Shaheb Bazar', 'Laxmipur'] },
+          'Motihar': { 'Ward 28': ['Binodpur', 'Kazla'] }
+        },
+        sylhet: {
+          'Sylhet Sadar': { 'Ward 14': ['Zindabazar', 'Ambarkhana'] },
+          'South Surma': { 'Ward 26': ['Kadamtali', 'Mendibag'] }
+        },
+        barishal: {
+          'Barishal Sadar': { 'Ward 10': ['Band Road', 'Rupatali'] },
+          'Bakerganj': { 'Pourashava': ['Thana Para', 'College Road'] }
+        },
+        rangpur: {
+          'Rangpur Sadar': { 'Ward 18': ['Dhap', 'Jahaj Company'] },
+          'Mithapukur': { 'Sadar Union': ['Bazar Para', 'Hospital Road'] }
+        },
+        mymensingh: {
+          'Mymensingh Sadar': { 'Ward 9': ['Charpara', 'Ganginarpar'] },
+          'Trishal': { 'Pourashava': ['Hospital Road', 'Darirampur'] }
+        }
+      };
+
+      const UPAZILA_COORDS = {
+        'chuadanga|Damurhuda': [23.6090, 88.7880],
+        'chuadanga|Chuadanga Sadar': [23.6402, 88.8418],
+        'chuadanga|Alamdanga': [23.7568, 88.9472],
+        'chuadanga|Jibannagar': [23.4185, 88.8286],
+        'dhaka|Dhanmondi': [23.7461, 90.3742],
+        'dhaka|Mirpur': [23.8069, 90.3687],
+        'dhaka|Uttara': [23.8759, 90.3795],
+        'chattogram|Panchlaish': [22.3620, 91.8325],
+        'chattogram|Halishahar': [22.3320, 91.7780],
+        'khulna|Sonadanga': [22.8155, 89.5460],
+        'khulna|Khalishpur': [22.8510, 89.5415],
+        'jashore|Jashore Sadar': [23.1664, 89.2081],
+        'jashore|Benapole': [23.0428, 88.8965],
+        'kushtia|Kushtia Sadar': [23.9013, 89.1205],
+        'kushtia|Kumarkhali': [23.8580, 89.2420],
+        'rajshahi|Boalia': [24.3685, 88.6010],
+        'rajshahi|Motihar': [24.3690, 88.6375],
+        'sylhet|Sylhet Sadar': [24.8949, 91.8687],
+        'sylhet|South Surma': [24.8720, 91.8740],
+        'barishal|Barishal Sadar': [22.7010, 90.3535],
+        'barishal|Bakerganj': [22.5480, 90.3360],
+        'rangpur|Rangpur Sadar': [25.7439, 89.2752],
+        'rangpur|Mithapukur': [25.5690, 89.2810],
+        'mymensingh|Mymensingh Sadar': [24.7471, 90.4203],
+        'mymensingh|Trishal': [24.5815, 90.3940]
+      };
+
+      const MICRO_COORDS = {
+        'Custom Para': [23.5320, 88.7860],
+        'Darshana Bazar Para': [23.5288, 88.7915],
+        'Railgate Para': [23.5356, 88.7898],
+        'Joynagar': [23.5195, 88.7795],
+        'Station Para': [23.5334, 88.7952],
+        'Damurhuda Sadar': [23.6112, 88.7875],
+        'Damurhuda Hospital': [23.6135, 88.7890],
+        'Hospital Para': [23.6460, 88.8485],
+        'Court Para': [23.6415, 88.8382],
+        'College Para': [23.6350, 88.8360],
+        'Railbazar': [23.6472, 88.8345],
+        'Bazar Para': [23.6062, 88.7928],
+        'Station Road': [23.7580, 88.9495],
+        'Uthali Bazar': [23.4712, 88.8180],
+        'Mandartola': [23.4580, 88.8260],
+        'Satmasjid Road': [23.7461, 90.3742],
+        'Jigatola': [23.7385, 90.3720],
+        'Lake Circus': [23.7495, 90.3820],
+        'Mirpur 10 Circle': [23.8069, 90.3687],
+        'Kazipara': [23.7975, 90.3725],
+        'Shewrapara': [23.7912, 90.3755],
+        'Lake Drive': [23.8720, 90.3910],
+        'Azampur': [23.8685, 90.4005],
+        'Sector 4': [23.8650, 90.4025],
+        'Chawkbazar': [22.3578, 91.8369],
+        'GEC Circle': [22.3592, 91.8215],
+        'Mehedibag': [22.3540, 91.8290]
+      };
+
+      function hashOffset(str, scale) {
+        let h = 0;
+        for (let i = 0; i < str.length; i++) h = ((h << 5) - h) + str.charCodeAt(i);
+        const a = (((h & 0xff) / 255) - 0.5) * 2 * scale;
+        const b = ((((h >> 8) & 0xff) / 255) - 0.5) * 2 * scale;
+        return [a, b];
+      }
+
+      function getUpazilaCoords(dist, upazilaName) {
+        const key = `${dist.id}|${upazilaName}`;
+        if (UPAZILA_COORDS[key]) return UPAZILA_COORDS[key];
+        const [dLat, dLon] = hashOffset(key, 0.11);
+        return [dist.lat + dLat, dist.lon + dLon];
+      }
+
+      function getParaCoords(dist, upazilaName, wardName, paraName) {
+        if (dist.id === 'chuadanga' && upazilaName === 'Damurhuda' && wardName === 'Damurhuda Sadar' && paraName === 'Hospital Para') {
+          return [23.6142, 88.7896];
+        }
+        if (MICRO_COORDS[paraName]) {
+          const [lat, lon] = MICRO_COORDS[paraName];
+          if (Math.abs(lat - dist.lat) < 0.35 && Math.abs(lon - dist.lon) < 0.35) {
+            return [lat, lon];
+          }
+        }
+        const [uLat, uLon] = getUpazilaCoords(dist, upazilaName);
+        const [dLat, dLon] = hashOffset(`${dist.id}|${upazilaName}|${wardName}|${paraName}`, 0.022);
+        return [uLat + dLat, uLon + dLon];
+      }
+
+      function getHierarchyForDistrict(distId, distName) {
+        if (DETAILED_HIERARCHY[distId]) return DETAILED_HIERARCHY[distId];
+        return {
+          [distName + ' Sadar']: {
+            'Ward 1': ['Hospital Para', 'Bazar Para'],
+            'Ward 2': ['College Para', 'Station Road']
+          },
+          [distName + ' Upazila']: {
+            'Sadar Union': ['Central Para', 'South Para']
+          }
+        };
+      }
+
+      /* ----------------------------------------------------------------------
+         BASELINE DATA BUILDERS
+         ---------------------------------------------------------------------- */
+      function buildBaselineDistricts() {
+        return RAW_64_DISTRICTS.map(d => ({
+          id: d[0],
+          name: d[1],
+          division: d[2],
+          lat: d[3],
+          lon: d[4],
+          hospital: d[5],
+          totalBeds: d[6],
+          occupiedBeds: d[7],
+          admitted: d[8],
+          confirmed: d[9],
+          symptomatic: d[10],
+          new72h: d[11],
+          rainMm: d[12]
+        }));
+      }
+
+      function buildBaselinePatients() {
+        const now = Date.now();
+        return [
+          { id: 'p1', name: 'Tanvir Ahmed', age: 21, status: 'Admitted', districtId: 'chuadanga', districtName: 'Chuadanga', upazila: 'Damurhuda', ward: 'Darshana', para: 'Custom Para', hospital: 'Damurhuda Upazila Health Complex', timestamp: now - 1000 * 60 * 180 },
+          { id: 'p2', name: 'Mitu Akter', age: 18, status: 'Confirmed', districtId: 'chuadanga', districtName: 'Chuadanga', upazila: 'Damurhuda', ward: 'Darshana', para: 'Station Para', hospital: 'Damurhuda Upazila Health Complex', timestamp: now - 1000 * 60 * 320 },
+          { id: 'p3', name: 'Kamrul Hasan', age: 34, status: 'Admitted', districtId: 'chuadanga', districtName: 'Chuadanga', upazila: 'Chuadanga Sadar', ward: 'Ward 1', para: 'Hospital Para', hospital: 'Chuadanga Sadar Hospital', timestamp: now - 1000 * 60 * 500 },
+          { id: 'p4', name: 'Nusrat Jahan', age: 29, status: 'Admitted', districtId: 'dhaka', districtName: 'Dhaka', upazila: 'Dhanmondi', ward: 'Ward 15', para: 'Satmasjid Road', hospital: 'Dhaka Medical & Mugda Hospital', timestamp: now - 1000 * 60 * 140 },
+          { id: 'p5', name: 'Sajjad Hossain', age: 41, status: 'Confirmed', districtId: 'dhaka', districtName: 'Dhaka', upazila: 'Mirpur', ward: 'Ward 10', para: 'Mirpur 10 Circle', hospital: 'Dhaka Medical & Mugda Hospital', timestamp: now - 1000 * 60 * 240 },
+          { id: 'p6', name: 'Farhana Yasmin', age: 25, status: 'Symptomatic', districtId: 'chattogram', districtName: 'Chattogram', upazila: 'Panchlaish', ward: 'Ward 16', para: 'Chawkbazar', hospital: 'Chattogram Medical College Hospital', timestamp: now - 1000 * 60 * 360 }
+        ];
+      }
+
+      /* ----------------------------------------------------------------------
+         APPLICATION STATE
+         ---------------------------------------------------------------------- */
+      const state = {
+        role: null,
+        firebaseUrl: DEFAULT_FIREBASE_URL,
+        syncStatus: 'local',
+        districts: buildBaselineDistricts(),
+        patients: buildBaselinePatients(),
+        alertLogs: [
+          { time: formatTime(Date.now() - 3600000), target: 'System Initialization', scope: 'SYSTEM', type: 'INFO', reason: 'Baseline 64-district radar telemetry loaded.' }
+        ],
+        beaconState: 0,
+        activeTarget: { target: 'None', scope: 'NONE', reason: 'Standby', timestamp: '' },
+        autoTrigger: true,
+        forecastDays: 0,
+        selectedDistrictId: 'chuadanga',
+        drillUpazila: 'Damurhuda',
+        drillWard: 'Darshana',
+        drillPara: 'Custom Para',
+        adminTab: 'drilldown',
+        citDistrictId: 'chuadanga',
+        citUpazila: 'Damurhuda',
+        citWard: 'Darshana',
+        citPara: 'Custom Para',
+        pollTimer: null,
+        isPushing: false,
+        mapLayer: 'osm', // Strictly 'osm' (Street) or 'satellite' (Esri)
+        adminMap: null,
+        adminLayer: null,
+        adminTiles: null,
+        userMap: null,
+        userLayer: null,
+        userTiles: null
+      };
+
+      /* ----------------------------------------------------------------------
+         UTILITY HELPERS
+         ---------------------------------------------------------------------- */
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatTime(ts) {
+        const d = ts ? new Date(ts) : new Date();
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      function showToast(msg, variant) {
+        const bar = document.getElementById('toastBar');
+        const txt = document.getElementById('toastMsg');
+        bar.className = 'toast-bar' + (variant ? ' ' + variant : '');
+        txt.textContent = msg;
+        bar.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => bar.classList.add('hidden'), 4200);
+      }
+
+      function getCleanFbUrl() {
+        return (state.firebaseUrl || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, '');
+      }
+
+      /* ----------------------------------------------------------------------
+         RISK SCORING, FORECAST & RAINFALL STAGNATION ENGINE
+         ---------------------------------------------------------------------- */
+      function evaluateDistrict(d) {
+        const days = state.forecastDays || 0;
+        const growthFactor = 1 + (days * 0.045) + (d.rainMm >= 25 ? days * 0.025 : 0);
+
+        const projAdmitted = Math.round(d.admitted * growthFactor);
+        const projNew72h = Math.round(d.new72h * growthFactor);
+        const extraAdmissions = Math.max(0, projAdmitted - d.admitted);
+        const projOccBeds = Math.min(d.totalBeds, d.occupiedBeds + extraAdmissions);
+        const bedPct = Math.round((projOccBeds / Math.max(1, d.totalBeds)) * 100);
+        const freeBeds = Math.max(0, d.totalBeds - projOccBeds);
+
+        const cutoff72h = Date.now() - 72 * 3600 * 1000;
+        const recentPts = state.patients.filter(p => p.districtId === d.id && p.timestamp >= cutoff72h).length;
+        const clusterBoost = recentPts >= 4 ? 10 : 0;
+
+        const surgePts = Math.min(35, projNew72h * 1.8);
+        const bedPts = Math.min(30, Math.max(0, (bedPct - 35) * 0.6));
+        const casePts = Math.min(20, Math.round((projAdmitted / Math.max(1, d.totalBeds)) * 65));
+        const rainPts = d.rainMm >= 25
+          ? Math.min(15, 9 + Math.round((d.rainMm - 25) * 0.15))
+          : d.rainMm >= 15 ? 5 : 2;
+
+        const riskScore = Math.min(100, Math.max(0, Math.round(surgePts + bedPts + casePts + rainPts + clusterBoost)));
+
+        let tier = 'BLUE ZONE (SAFE)';
+        let color = '#3b82f6';
+        let badgeClass = 'badge-blue';
+        if (riskScore >= 75) {
+          tier = 'RED ZONE (CRITICAL)';
+          color = '#ef4444';
+          badgeClass = 'badge-crimson';
+        } else if (riskScore >= 65) {
+          tier = 'HIGH RISK';
+          color = '#f97316';
+          badgeClass = 'badge-orange';
+        } else if (riskScore >= 40) {
+          tier = 'MODERATE';
+          color = '#f59e0b';
+          badgeClass = 'badge-amber';
+        }
+
+        let rainTier = 'LOW STAGNATION';
+        let rainBadge = 'badge-green';
+        let rainAdvice = 'Brief light rainfall (<15mm) generally evaporates before pooling. Routine weekly inspection of flower pots and trays is sufficient.';
+        if (d.rainMm >= 25) {
+          rainTier = 'HIGH STAGNATION';
+          rainBadge = 'badge-crimson';
+          rainAdvice = 'Sustained heavy rainfall (≥25mm) creates persistent standing water pools ideal for Aedes breeding. Empty rooftops, drums, tires, and drains immediately.';
+        } else if (d.rainMm >= 15) {
+          rainTier = 'MODERATE POOLING';
+          rainBadge = 'badge-amber';
+          rainAdvice = 'Moderate rainfall (15–24mm) may pool in shaded containers and open yards. Inspect and dry outdoor vessels within 48 hours.';
+        }
+
+        return {
+          ...d,
+          projAdmitted,
+          projNew72h,
+          projOccBeds,
+          bedPct,
+          freeBeds,
+          riskScore,
+          tier,
+          color,
+          badgeClass,
+          rainTier,
+          rainBadge,
+          rainAdvice
+        };
+      }
+
+      function computeAutomatedWarnings(evaluated) {
+        const warnings = [];
+        const cutoff72h = Date.now() - 72 * 3600 * 1000;
+
+        const paraMap = {};
+        state.patients.forEach(p => {
+          if (p.timestamp < cutoff72h) return;
+          const key = `${p.districtName} > ${p.upazila} > ${p.ward} > ${p.para}`;
+          if (!paraMap[key]) paraMap[key] = { count: 0, districtId: p.districtId, label: key };
+          paraMap[key].count += 1;
+        });
+
+        Object.values(paraMap).forEach(entry => {
+          if (entry.count >= 4) {
+            warnings.push({
+              severity: 'CRITICAL',
+              type: 'CLUSTER',
+              districtId: entry.districtId,
+              target: entry.label,
+              reason: `Micro-cluster detected: ${entry.count} dengue patients reported within 72 hours.`
+            });
+          }
+        });
+
+        evaluated.forEach(d => {
+          if (d.riskScore >= 75) {
+            warnings.push({
+              severity: 'CRITICAL',
+              type: 'DANGER_ZONE',
+              districtId: d.id,
+              target: `${d.name} District`,
+              reason: `Danger Zone threshold exceeded (Risk Score ${d.riskScore}/100, ${d.projNew72h} new cases/72h).`
+            });
+          }
+          if (d.bedPct >= 80) {
+            warnings.push({
+              severity: 'HIGH',
+              type: 'BED_SHORTAGE',
+              districtId: d.id,
+              target: `${d.hospital} (${d.name})`,
+              reason: `Hospital bed shortage alert: ${d.bedPct}% beds occupied (${d.freeBeds} beds remaining).`
+            });
+          }
+          if (d.rainMm >= 25) {
+            warnings.push({
+              severity: 'MODERATE',
+              type: 'STAGNATION',
+              districtId: d.id,
+              target: `${d.name} District`,
+              reason: `Heavy rainfall (${d.rainMm}mm) creates high water stagnation and Aedes breeding risk.`
+            });
+          }
+        });
+
+        return warnings;
+      }
+
+      /* ----------------------------------------------------------------------
+         FIREBASE REALTIME DATABASE REST API + LOCALSTORAGE FALLBACK
+         ---------------------------------------------------------------------- */
+      function saveLocal() {
+        try {
+          localStorage.setItem(LS_STATE_KEY, JSON.stringify({
+            districts: state.districts,
+            patients: state.patients,
+            alertLogs: state.alertLogs,
+            autoTrigger: state.autoTrigger,
+            updatedAt: Date.now()
+          }));
+          localStorage.setItem(LS_BEACON_KEY, String(state.beaconState));
+          localStorage.setItem(LS_TARGET_KEY, JSON.stringify(state.activeTarget));
+        } catch (err) {
+          console.warn('Local storage write skipped:', err);
+        }
+      }
+
+      function loadLocal() {
+        try {
+          const savedUrl = localStorage.getItem(LS_FB_URL_KEY);
+          if (savedUrl) state.firebaseUrl = savedUrl;
+
+          const raw = localStorage.getItem(LS_STATE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.districts) && parsed.districts.length === 64) {
+              state.districts = parsed.districts;
+            }
+            if (Array.isArray(parsed.patients)) state.patients = parsed.patients;
+            if (Array.isArray(parsed.alertLogs)) state.alertLogs = parsed.alertLogs;
+            if (typeof parsed.autoTrigger === 'boolean') state.autoTrigger = parsed.autoTrigger;
+          }
+          const b = localStorage.getItem(LS_BEACON_KEY);
+          if (b !== null) state.beaconState = b === '1' ? 1 : 0;
+
+          const t = localStorage.getItem(LS_TARGET_KEY);
+          if (t) state.activeTarget = JSON.parse(t);
+        } catch (err) {
+          console.warn('Local storage read error, using baseline:', err);
+        }
+      }
+
+      function setSyncUI(isSynced) {
+        state.syncStatus = isSynced ? 'synced' : 'local';
+        const dot = document.getElementById('syncDot');
+        const txt = document.getElementById('syncText');
+        if (isSynced) {
+          dot.style.background = 'var(--green)';
+          txt.textContent = 'Firebase Synced';
+        } else {
+          dot.style.background = 'var(--amber)';
+          txt.textContent = 'Local Mode';
+        }
+      }
+
+      async function pushBeaconToFirebase(val, meta) {
+        state.beaconState = val ? 1 : 0;
+        if (meta) state.activeTarget = meta;
+        saveLocal();
+
+        const dbUrl = getCleanFbUrl();
+        try {
+          const [r1, r2] = await Promise.all([
+            fetch(`${dbUrl}/alerts/beacon_light.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(state.beaconState)
+            }),
+            fetch(`${dbUrl}/alerts/active_target.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(state.activeTarget)
+            })
+          ]);
+          setSyncUI(r1.ok && r2.ok);
+        } catch (err) {
+          setSyncUI(false);
+        }
+      }
+
+      async function pushFullStateToFirebase() {
+        saveLocal();
+        state.isPushing = true;
+        const dbUrl = getCleanFbUrl();
+        try {
+          const payload = {
+            districts: state.districts,
+            patients: state.patients,
+            alertLogs: state.alertLogs,
+            autoTrigger: state.autoTrigger,
+            updatedAt: Date.now()
+          };
+          const [rState, rBeacon, rTarget] = await Promise.all([
+            fetch(`${dbUrl}/radar_state.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }),
+            fetch(`${dbUrl}/alerts/beacon_light.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(state.beaconState)
+            }),
+            fetch(`${dbUrl}/alerts/active_target.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(state.activeTarget)
+            })
+          ]);
+          setSyncUI(rState.ok && rBeacon.ok && rTarget.ok);
+        } catch (err) {
+          setSyncUI(false);
+        } finally {
+          state.isPushing = false;
+        }
+      }
+
+      async function pullFromFirebase() {
+        if (state.isPushing) return;
+        const dbUrl = getCleanFbUrl();
+        try {
+          const [rState, rBeacon, rTarget] = await Promise.all([
+            fetch(`${dbUrl}/radar_state.json`),
+            fetch(`${dbUrl}/alerts/beacon_light.json`),
+            fetch(`${dbUrl}/alerts/active_target.json`)
+          ]);
+
+          if (!rState.ok) throw new Error('Firebase HTTP error');
+
+          const sData = await rState.json();
+          const bData = rBeacon.ok ? await rBeacon.json() : null;
+          const tData = rTarget.ok ? await rTarget.json() : null;
+
+          if (sData && Array.isArray(sData.districts) && sData.districts.length === 64) {
+            state.districts = sData.districts;
+            state.patients = Array.isArray(sData.patients) ? sData.patients : [];
+            state.alertLogs = Array.isArray(sData.alertLogs) ? sData.alertLogs : [];
+            if (typeof sData.autoTrigger === 'boolean') state.autoTrigger = sData.autoTrigger;
+          } else if (state.role === 'admin') {
+            await pushFullStateToFirebase();
+          }
+
+          if (bData !== null && bData !== undefined) {
+            state.beaconState = (bData === 1 || bData === '1' || bData === true) ? 1 : 0;
+          }
+          if (tData && typeof tData === 'object') {
+            state.activeTarget = tData;
+          }
+
+          saveLocal();
+          setSyncUI(true);
+        } catch (err) {
+          setSyncUI(false);
+        }
+        renderCurrentPortal();
+      }
+
+      /* ----------------------------------------------------------------------
+         UNIFIED ALERT TRIGGER FUNCTION
+         ---------------------------------------------------------------------- */
+      async function fireUnifiedAlert(target, scope, triggerType, reason) {
+        const ts = new Date().toISOString();
+        const meta = { target, scope, reason, timestamp: ts };
+        state.alertLogs.unshift({
+          time: formatTime(Date.now()),
+          target,
+          scope,
+          type: triggerType,
+          reason
+        });
+        if (state.alertLogs.length > 40) state.alertLogs.pop();
+
+        state.beaconState = 1;
+        state.activeTarget = meta;
+        renderCurrentPortal();
+        await pushFullStateToFirebase();
+        showToast(`ESP32 Siren ON (1): ${target}`, 'danger');
+      }
+
+      async function clearUnifiedAlert() {
+        const meta = {
+          target: 'None',
+          scope: 'NONE',
+          reason: 'Alert cleared by Admin',
+          timestamp: new Date().toISOString()
+        };
+        state.alertLogs.unshift({
+          time: formatTime(Date.now()),
+          target: 'All Zones',
+          scope: 'CLEAR',
+          type: 'MANUAL',
+          reason: 'Active alert silenced and ESP32 siren turned OFF (0).'
+        });
+        state.beaconState = 0;
+        state.activeTarget = meta;
+        renderCurrentPortal();
+        await pushFullStateToFirebase();
+        showToast('Alert cleared and ESP32 Beacon set to OFF (0).', 'success');
+      }
+
+      function checkAndRunAutoTrigger(evaluated) {
+        if (!state.autoTrigger) return;
+        const warnings = computeAutomatedWarnings(evaluated);
+        const severe = warnings.find(w => w.type === 'CLUSTER' || w.type === 'DANGER_ZONE' || w.type === 'BED_SHORTAGE');
+        if (severe && state.beaconState !== 1) {
+          const meta = {
+            target: severe.target,
+            scope: severe.type,
+            reason: severe.reason,
+            timestamp: new Date().toISOString()
+          };
+          state.beaconState = 1;
+          state.activeTarget = meta;
+          state.alertLogs.unshift({
+            time: formatTime(Date.now()),
+            target: severe.target,
+            scope: severe.type,
+            type: 'AUTO',
+            reason: severe.reason
+          });
+          pushBeaconToFirebase(1, meta);
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         LEAFLET MAP ENGINE (STRICTLY OSM STREET + ESRI SATELLITE, 3 ZOOM TIERS)
+         ---------------------------------------------------------------------- */
+      const MAP_LAYERS = {
+        osm: {
+          url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          options: {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+          }
+        },
+        satellite: {
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          options: {
+            attribution: 'Tiles &copy; Esri World Imagery',
+            maxZoom: 18
+          }
+        }
+      };
+
+      const MIC_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19.5 6.5a9 9 0 0 1 0 11"></path></svg>';
+
+      function getTileConfig() {
+        return MAP_LAYERS[state.mapLayer] || MAP_LAYERS.osm;
+      }
+
+      function initMapInstance(containerId, isAdmin) {
+        if (typeof L === 'undefined') {
+          showToast('Map library failed to load. Check internet connection.', 'danger');
+          return;
+        }
+        const existing = isAdmin ? state.adminMap : state.userMap;
+        if (existing) {
+          setTimeout(() => existing.invalidateSize(), 150);
+          return;
+        }
+        const map = L.map(containerId, {
+          center: [23.75, 90.15],
+          zoom: 7,
+          zoomControl: true
+        });
+        const cfg = getTileConfig();
+        const tiles = L.tileLayer(cfg.url, cfg.options).addTo(map);
+        const layer = L.layerGroup().addTo(map);
+
+        map.on('zoomend moveend', () => {
+          const evaluated = state.districts.map(evaluateDistrict);
+          renderTacticalMap(map, layer, evaluated, isAdmin);
+        });
+
+        if (isAdmin) {
+          state.adminMap = map;
+          state.adminTiles = tiles;
+          state.adminLayer = layer;
+        } else {
+          state.userMap = map;
+          state.userTiles = tiles;
+          state.userLayer = layer;
+        }
+
+        setTimeout(() => map.invalidateSize(), 200);
+      }
+
+      function refreshMapTiles() {
+        const cfg = getTileConfig();
+        document.querySelectorAll('.layer-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-map-layer') === state.mapLayer);
+        });
+        if (state.adminMap && state.adminTiles) {
+          state.adminMap.removeLayer(state.adminTiles);
+          state.adminTiles = L.tileLayer(cfg.url, cfg.options).addTo(state.adminMap);
+        }
+        if (state.userMap && state.userTiles) {
+          state.userMap.removeLayer(state.userTiles);
+          state.userTiles = L.tileLayer(cfg.url, cfg.options).addTo(state.userMap);
+        }
+      }
+
+      window.triggerPopupAlert = function (target, scope, reason) {
+        if (state.role !== 'admin') return;
+        fireUnifiedAlert(target, scope, 'MANUAL', reason);
+      };
+
+      window.stopPopupAlert = function () {
+        if (state.role !== 'admin') return;
+        clearUnifiedAlert();
+      };
+
+      function isMicActiveFor(targetName, districtName, upazilaName) {
+        if (state.beaconState !== 1) return false;
+        const scope = (state.activeTarget && state.activeTarget.scope ? state.activeTarget.scope : '').toUpperCase();
+        const t = (state.activeTarget && state.activeTarget.target ? state.activeTarget.target : '').toLowerCase();
+        if (scope === 'NATIONWIDE') return true;
+        if (targetName && t.includes(targetName.toLowerCase())) return true;
+        if (upazilaName && t === `${districtName} > ${upazilaName}`.toLowerCase()) return true;
+        if (districtName && t === `${districtName} district`.toLowerCase()) return true;
+        return false;
+      }
+
+      function renderTacticalMap(map, layer, evaluated, isAdmin) {
+        if (!map || !layer) return;
+        layer.clearLayers();
+
+        const zoom = map.getZoom();
+        const bounds = map.getBounds().pad(0.25);
+        const selectedId = isAdmin ? state.selectedDistrictId : state.citDistrictId;
+        const cutoff72h = Date.now() - 72 * 3600 * 1000;
+
+        const hudEl = document.getElementById(isAdmin ? 'adminZoomHudText' : 'userZoomHudText');
+        if (hudEl) {
+          if (zoom <= 7) {
+            hudEl.textContent = `Layer 1 · National (64 Districts) · Zoom ${zoom} (Zoom in for Upazilas & Para Mics)`;
+          } else if (zoom <= 10) {
+            hudEl.textContent = `Layer 2 · District & Upazila Zones · Zoom ${zoom} (Zoom in for Para Mics)`;
+          } else {
+            hudEl.textContent = `Layer 3 · Micro-Para Red/Blue Zones & Community Mics · Zoom ${zoom}`;
+          }
+        }
+
+        const upazilaCounts = {};
+        const paraCounts = {};
+        const para72Counts = {};
+        state.patients.forEach(p => {
+          const uKey = `${p.districtId}|${p.upazila}`;
+          upazilaCounts[uKey] = (upazilaCounts[uKey] || 0) + 1;
+          const pKey = `${p.districtId}|${p.upazila}|${p.ward}|${p.para}`;
+          paraCounts[pKey] = (paraCounts[pKey] || 0) + 1;
+          if (p.timestamp >= cutoff72h) {
+            para72Counts[pKey] = (para72Counts[pKey] || 0) + 1;
+          }
+        });
+
+        /* LAYER 1 (ZOOM <= 7): NATIONAL 64-DISTRICT OVERVIEW */
+        if (zoom <= 7) {
+          evaluated.forEach(d => {
+            const isSel = d.id === selectedId;
+            const radiusMeters = d.riskScore >= 75 ? 16500 : d.riskScore >= 65 ? 13000 : d.riskScore >= 40 ? 10500 : 8500;
+
+            L.circle([d.lat, d.lon], {
+              radius: radiusMeters,
+              color: d.color,
+              weight: isSel ? 3 : 1.4,
+              fillColor: d.color,
+              fillOpacity: d.riskScore >= 75 ? 0.34 : 0.20
+            }).on('click', () => {
+              if (isAdmin) selectAdminDistrict(d.id);
+              else {
+                state.citDistrictId = d.id;
+                syncCitizenDropdowns(false);
+                renderUserPortal();
+              }
+              map.flyTo([d.lat, d.lon], 10, { duration: 0.75 });
+            }).addTo(layer);
+
+            if (d.riskScore >= 75) {
+              const pulseIcon = L.divIcon({
+                className: '',
+                html: '<div class="map-pulse-wrap"><div class="map-pulse-ring"></div></div>',
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+              });
+              L.marker([d.lat, d.lon], { icon: pulseIcon, interactive: false }).addTo(layer);
+            }
+
+            const showLabel = isSel || d.id === 'chuadanga' || d.riskScore >= 65 || ['dhaka', 'chattogram', 'khulna', 'rajshahi', 'sylhet', 'barishal', 'rangpur', 'mymensingh'].includes(d.id);
+            if (showLabel) {
+              const lblIcon = L.divIcon({
+                className: '',
+                html: `<div class="map-zone-pill" style="border-color:${d.color};"><span class="dot" style="background:${d.color}; width:6px; height:6px;"></span>${esc(d.name)}: ${d.projAdmitted}</div>`,
+                iconSize: [0, 0]
+              });
+              L.marker([d.lat, d.lon], { icon: lblIcon, interactive: false }).addTo(layer);
+            }
+
+            const adminPopupBtn = isAdmin
+              ? `<button type="button" onclick="window.triggerPopupAlert('${esc(d.name)} District','TARGETED_DISTRICT','Admin triggered district-wide mic siren for ${esc(d.name)} District.')" style="margin-top:8px; width:100%; padding:6px 8px; border:none; border-radius:6px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; cursor:pointer;">📢 Sound District Siren (${esc(d.name)})</button>`
+              : '';
+
+            L.circleMarker([d.lat, d.lon], {
+              radius: isSel ? 8 : 5.5,
+              color: '#ffffff',
+              weight: isSel ? 2.4 : 1.3,
+              fillColor: d.color,
+              fillOpacity: 1
+            }).bindPopup(`
+              <div style="min-width:215px;">
+                <div style="font-size:10px; font-weight:800; color:${d.color};">${esc(d.tier)} · SCORE ${d.riskScore}/100</div>
+                <div style="font-size:14px; font-weight:800; margin-top:2px;">${esc(d.name)} District (${esc(d.division)})</div>
+                <div style="font-size:11px; opacity:0.8; margin-bottom:6px;">${esc(d.hospital)}</div>
+                <div style="font-size:12px;">Active Cases: <b>${d.projAdmitted}</b> (+${d.projNew72h} / 72h)</div>
+                <div style="font-size:12px;">Bed Load: <b>${d.bedPct}%</b> (${d.freeBeds} free)</div>
+                <div style="font-size:11px; color:#0891b2; margin-top:4px;">Tip: Zoom in to see Upazila &amp; Para Mic units</div>
+                ${adminPopupBtn}
+              </div>
+            `).addTo(layer);
+          });
+          return;
+        }
+
+        /* LAYER 2 (ZOOM 8-10): DISTRICT BOUNDARY + UPAZILA RED/BLUE ZONES */
+        if (zoom <= 10) {
+          evaluated.forEach(d => {
+            if (!bounds.contains([d.lat, d.lon]) && d.id !== selectedId) return;
+
+            L.circle([d.lat, d.lon], {
+              radius: 17000,
+              color: d.color,
+              weight: 1,
+              dashArray: '5, 6',
+              fillColor: d.color,
+              fillOpacity: 0.05,
+              interactive: false
+            }).addTo(layer);
+
+            const hospIcon = L.divIcon({
+              className: '',
+              html: '<div class="map-hosp-pin" title="District Hospital">H</div>',
+              iconSize: [24, 24],
+              iconAnchor: [12, 12]
+            });
+            L.marker([d.lat, d.lon], { icon: hospIcon }).bindPopup(`
+              <div style="min-width:200px;">
+                <div style="font-size:10px; font-weight:800; color:#0284c7;">HOSPITAL HUB</div>
+                <div style="font-size:13px; font-weight:800; margin-top:2px;">${esc(d.hospital)}</div>
+                <div style="font-size:12px; margin-top:4px;">Admitted: <b>${d.projAdmitted}</b> · Beds: <b>${d.bedPct}%</b> (${d.freeBeds} free)</div>
+              </div>
+            `).addTo(layer);
+
+            const tree = getHierarchyForDistrict(d.id, d.name);
+            const upazilas = Object.keys(tree);
+            upazilas.forEach((upName, idx) => {
+              const uCoords = getUpazilaCoords(d, upName);
+              const loggedPts = upazilaCounts[`${d.id}|${upName}`] || 0;
+              const estCases = loggedPts > 0
+                ? loggedPts + Math.round(d.projNew72h * 0.35)
+                : Math.max(1, Math.round(d.projAdmitted / (upazilas.length + 1 + idx)));
+
+              const isRed = loggedPts >= 3 || (d.riskScore >= 75 && idx === 0);
+              const isMod = !isRed && (loggedPts >= 1 || d.riskScore >= 50);
+              const uColor = isRed ? '#ef4444' : isMod ? '#f59e0b' : '#3b82f6';
+              const uZoneLabel = isRed ? 'RED ZONE' : isMod ? 'WATCH ZONE' : 'BLUE ZONE';
+              const uTarget = `${d.name} > ${upName}`;
+              const micOn = isMicActiveFor(uTarget, d.name, upName);
+
+              L.circle(uCoords, {
+                radius: isRed ? 4800 : 3800,
+                color: uColor,
+                weight: isRed ? 2.5 : 1.6,
+                fillColor: uColor,
+                fillOpacity: isRed ? 0.30 : 0.18
+              }).on('click', () => {
+                if (isAdmin) {
+                  state.selectedDistrictId = d.id;
+                  state.drillUpazila = upName;
+                  renderAdminPortal();
+                } else {
+                  state.citDistrictId = d.id;
+                  state.citUpazila = upName;
+                  syncCitizenDropdowns(true);
+                  renderUserPortal();
+                }
+                const targetFocus = (d.id === 'chuadanga' && upName === 'Damurhuda') ? [23.5320, 88.7880] : uCoords;
+                map.flyTo(targetFocus, 14, { duration: 0.8 });
+              }).addTo(layer);
+
+              if (isRed) {
+                const pulseIcon = L.divIcon({
+                  className: '',
+                  html: '<div class="map-pulse-wrap"><div class="map-pulse-ring"></div></div>',
+                  iconSize: [24, 24],
+                  iconAnchor: [12, 12]
+                });
+                L.marker(uCoords, { icon: pulseIcon, interactive: false }).addTo(layer);
+              }
+
+              const uPill = L.divIcon({
+                className: '',
+                html: `<div class="map-zone-pill" style="border-color:${uColor};"><span class="dot" style="background:${uColor}; width:6px; height:6px;"></span>${esc(upName)} · ${uZoneLabel} (${estCases})</div>`,
+                iconSize: [0, 0]
+              });
+              L.marker(uCoords, { icon: uPill, interactive: false }).addTo(layer);
+
+              const upBtn = isAdmin
+                ? (micOn
+                    ? `<button type="button" onclick="window.stopPopupAlert()" style="margin-top:8px; width:100%; padding:6px 8px; border:none; border-radius:6px; background:#10b981; color:#03131a; font-size:11px; font-weight:800; cursor:pointer;">🔇 Stop Upazila Siren</button>`
+                    : `<button type="button" onclick="window.triggerPopupAlert('${esc(uTarget)}','UPAZILA_SIREN','Admin activated Upazila community mic siren for ${esc(uTarget)}.')" style="margin-top:8px; width:100%; padding:6px 8px; border:none; border-radius:6px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; cursor:pointer;">📢 Sound Upazila Mic Siren</button>`)
+                : '';
+
+              L.circleMarker(uCoords, {
+                radius: 6,
+                color: '#ffffff',
+                weight: 1.8,
+                fillColor: uColor,
+                fillOpacity: 1
+              }).bindPopup(`
+                <div style="min-width:210px;">
+                  <div style="font-size:10px; font-weight:800; color:${uColor};">${uZoneLabel} · UPAZILA LAYER</div>
+                  <div style="font-size:14px; font-weight:800; margin-top:2px;">${esc(upName)} Upazila, ${esc(d.name)}</div>
+                  <div style="font-size:12px; margin-top:4px;">Logged Micro Cases: <b>${loggedPts}</b> · Est. Active: <b>${estCases}</b></div>
+                  <div style="font-size:11px; color:#0891b2; margin-top:4px;">Click zone or zoom in for Para-wise Mic units</div>
+                  ${upBtn}
+                </div>
+              `).addTo(layer);
+            });
+          });
+          return;
+        }
+
+        /* LAYER 3 (ZOOM >= 11): MICRO-LEVEL PARA RED/BLUE ZONES + MIC SIRENS */
+        evaluated.forEach(d => {
+          const distNear = bounds.pad(0.6).contains([d.lat, d.lon]) || d.id === selectedId;
+          if (!distNear) return;
+
+          const tree = getHierarchyForDistrict(d.id, d.name);
+          const hospCoords = (d.id === 'chuadanga' && MICRO_COORDS['Damurhuda Hospital'])
+            ? MICRO_COORDS['Damurhuda Hospital']
+            : [d.lat, d.lon];
+
+          const hospIcon = L.divIcon({
+            className: '',
+            html: '<div class="map-hosp-pin" title="Admitting Hospital">H</div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+          L.marker(hospCoords, { icon: hospIcon }).bindPopup(`
+            <div style="min-width:190px;">
+              <div style="font-size:10px; font-weight:800; color:#0284c7;">ADMITTING HEALTH COMPLEX</div>
+              <div style="font-size:13px; font-weight:800; margin-top:2px;">${esc(d.hospital)}</div>
+              <div style="font-size:12px; margin-top:4px;">Bed Occupancy: <b>${d.bedPct}%</b> (${d.freeBeds} free)</div>
+            </div>
+          `).addTo(layer);
+
+          const paraEntries = [];
+          const seenKeys = new Set();
+
+          Object.entries(tree).forEach(([upName, wardsObj]) => {
+            Object.entries(wardsObj).forEach(([wardName, paraArr]) => {
+              paraArr.forEach(paraName => {
+                const k = `${d.id}|${upName}|${wardName}|${paraName}`;
+                seenKeys.add(k);
+                paraEntries.push({ upazila: upName, ward: wardName, para: paraName, key: k });
+              });
+            });
+          });
+
+          state.patients.filter(p => p.districtId === d.id).forEach(p => {
+            const k = `${d.id}|${p.upazila}|${p.ward}|${p.para}`;
+            if (!seenKeys.has(k)) {
+              seenKeys.add(k);
+              paraEntries.push({ upazila: p.upazila, ward: p.ward, para: p.para, key: k });
+            }
+          });
+
+          paraEntries.forEach(item => {
+            const pCoords = getParaCoords(d, item.upazila, item.ward, item.para);
+            if (!bounds.contains(pCoords) && d.id !== selectedId) return;
+
+            const totalPts = paraCounts[item.key] || 0;
+            const pts72h = para72Counts[item.key] || 0;
+
+            const isRedZone = pts72h >= 3 || totalPts >= 4 || (totalPts >= 1 && d.riskScore >= 75);
+            const isModerateZone = !isRedZone && totalPts >= 1;
+            const zColor = isRedZone ? '#ef4444' : isModerateZone ? '#f59e0b' : '#3b82f6';
+            const zLabel = isRedZone ? 'RED ZONE' : isModerateZone ? 'WATCH ZONE' : 'BLUE ZONE';
+
+            const fullTarget = `${d.name} > ${item.upazila} > ${item.ward} > ${item.para}`;
+            const micActive = isMicActiveFor(item.para, d.name, item.upazila);
+
+            L.circle(pCoords, {
+              radius: isRedZone ? 460 : 340,
+              color: zColor,
+              weight: isRedZone ? 2.6 : 1.8,
+              fillColor: zColor,
+              fillOpacity: isRedZone ? 0.30 : isModerateZone ? 0.22 : 0.16
+            }).addTo(layer);
+
+            if (totalPts > 0) {
+              L.polyline([pCoords, hospCoords], {
+                color: isRedZone ? '#ef4444' : '#06b6d4',
+                weight: isRedZone ? 3 : 2,
+                dashArray: '6, 8',
+                opacity: 0.9,
+                className: 'trace-line-animated'
+              }).addTo(layer);
+            }
+
+            const labelHtml = `<div class="map-zone-pill" style="border-color:${zColor};"><span class="dot" style="background:${zColor}; width:6px; height:6px;"></span>${esc(item.para)} · ${zLabel}${totalPts > 0 ? ` (${totalPts})` : ''}</div>`;
+            L.marker(pCoords, {
+              icon: L.divIcon({ className: '', html: labelHtml, iconSize: [0, 0] }),
+              interactive: false
+            }).addTo(layer);
+
+            const micCls = micActive ? 'map-mic-pin active' : isRedZone ? 'map-mic-pin danger-standby' : 'map-mic-pin';
+            const micIcon = L.divIcon({
+              className: '',
+              html: `<div class="${micCls}" title="Community Mic / Siren: ${esc(item.para)}">${MIC_SVG}</div>`,
+              iconSize: [30, 30],
+              iconAnchor: [15, 15]
+            });
+
+            const micStatusText = micActive
+              ? '<span style="color:#ef4444; font-weight:800;">● MIC SIREN SOUNDING (ESP32 = 1)</span>'
+              : '<span style="color:#0284c7; font-weight:700;">● Mic Unit Ready (Standby)</span>';
+
+            const adminMicControls = isAdmin
+              ? (micActive
+                  ? `<button type="button" onclick="window.stopPopupAlert()" style="margin-top:8px; width:100%; padding:7px 9px; border:none; border-radius:6px; background:#10b981; color:#03131a; font-size:11px; font-weight:800; cursor:pointer;">🔇 Stop Mic / Siren (ESP32 OFF)</button>`
+                  : `<button type="button" onclick="window.triggerPopupAlert('${esc(fullTarget)}','PARA_MIC_SIREN','Community Mic Siren activated for ${esc(item.para)}, ${esc(item.ward)}, ${esc(item.upazila)}.')" style="margin-top:8px; width:100%; padding:7px 9px; border:none; border-radius:6px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; cursor:pointer;">📢 Sound Mic / Siren in ${esc(item.para)}</button>`)
+              : `<div style="margin-top:6px; font-size:11px; opacity:0.85;">Community siren is managed by Admin Command Center.</div>`;
+
+            L.marker(pCoords, { icon: micIcon }).bindPopup(`
+              <div style="min-width:225px; font-family:var(--font-sans);">
+                <div style="font-size:10px; font-weight:800; color:${zColor}; letter-spacing:0.04em;">${zLabel} · COMMUNITY MIC NODE</div>
+                <div style="font-size:14px; font-weight:800; margin-top:2px;">${esc(item.para)}, ${esc(item.ward)}</div>
+                <div style="font-size:11px; opacity:0.8; margin-bottom:6px;">${esc(item.upazila)} Upazila, ${esc(d.name)}</div>
+                <div style="font-size:12px;">Detected Patients: <b>${totalPts}</b> (${pts72h} in last 72h)</div>
+                <div style="font-size:11px; margin-top:4px;">${micStatusText}</div>
+                ${adminMicControls}
+              </div>
+            `).on('click', () => {
+              if (isAdmin) {
+                state.selectedDistrictId = d.id;
+                state.drillUpazila = item.upazila;
+                state.drillWard = item.ward;
+                state.drillPara = item.para;
+              }
+            }).addTo(layer);
+          });
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         ADMIN COMMAND CENTER RENDERING
+         ---------------------------------------------------------------------- */
+      function selectAdminDistrict(distId) {
+        state.selectedDistrictId = distId;
+        const dist = state.districts.find(d => d.id === distId) || state.districts[0];
+        const tree = getHierarchyForDistrict(dist.id, dist.name);
+        const upazilas = Object.keys(tree);
+        if (!tree[state.drillUpazila]) state.drillUpazila = upazilas[0];
+        const wards = Object.keys(tree[state.drillUpazila]);
+        if (!tree[state.drillUpazila][state.drillWard]) state.drillWard = wards[0];
+        const paras = tree[state.drillUpazila][state.drillWard];
+        if (!paras.includes(state.drillPara)) state.drillPara = paras[0];
+        renderAdminPortal();
+      }
+
+      function renderAdminPortal() {
+        const evaluated = state.districts.map(evaluateDistrict);
+        const warnings = computeAutomatedWarnings(evaluated);
+
+        const totalCases = evaluated.reduce((s, d) => s + d.projAdmitted, 0);
+        const total72h = evaluated.reduce((s, d) => s + d.projNew72h, 0);
+        const totalBeds = evaluated.reduce((s, d) => s + d.totalBeds, 0);
+        const totalOcc = evaluated.reduce((s, d) => s + d.projOccBeds, 0);
+        const nationalBedPct = Math.round((totalOcc / Math.max(1, totalBeds)) * 100);
+        const dangerZones = evaluated.filter(d => d.riskScore >= 75);
+
+        document.getElementById('kpiTotalCases').textContent = totalCases.toLocaleString();
+        document.getElementById('kpiTotalSub').textContent = state.forecastDays > 0
+          ? `Projected Day +${state.forecastDays} national load`
+          : 'Live admitted across 64 districts';
+        document.getElementById('kpiSurge72h').textContent = `+${total72h.toLocaleString()}`;
+        document.getElementById('kpiBedUtil').textContent = `${nationalBedPct}%`;
+        document.getElementById('kpiBedSub').textContent = `${totalOcc.toLocaleString()} / ${totalBeds.toLocaleString()} beds occupied`;
+        document.getElementById('kpiDangerCount').textContent = `${dangerZones.length} / 64`;
+        document.getElementById('kpiDangerList').textContent = dangerZones.length
+          ? dangerZones.map(z => z.name).join(', ')
+          : 'No districts above 75 threshold';
+
+        const isOn = state.beaconState === 1;
+        const kpiBeaconVal = document.getElementById('kpiBeaconVal');
+        const kpiBeaconDot = document.getElementById('kpiBeaconDot');
+        const kpiBeaconTarget = document.getElementById('kpiBeaconTarget');
+        const espBadge = document.getElementById('espStatusBadge');
+        const manualBtn = document.getElementById('manualBeaconToggleBtn');
+
+        kpiBeaconVal.textContent = isOn ? 'ACTIVE ON (1)' : 'OFF (0)';
+        kpiBeaconVal.style.color = isOn ? 'var(--crimson)' : 'var(--green)';
+        kpiBeaconDot.style.background = isOn ? 'var(--crimson)' : 'var(--green)';
+        kpiBeaconDot.className = isOn ? 'dot beacon-pulse' : 'dot';
+        kpiBeaconTarget.textContent = isOn && state.activeTarget.target !== 'None'
+          ? `Target: ${state.activeTarget.target}`
+          : 'Standby · /alerts/beacon_light.json';
+
+        espBadge.textContent = isOn ? 'ON (1)' : 'OFF (0)';
+        espBadge.className = isOn ? 'badge badge-crimson beacon-pulse' : 'badge badge-green';
+        manualBtn.textContent = isOn ? 'Manual Beacon OFF (0)' : 'Manual Beacon ON (1)';
+        manualBtn.className = isOn ? 'btn btn-green' : 'btn btn-crimson';
+        document.getElementById('autoTriggerToggle').checked = state.autoTrigger;
+
+        const q = (document.getElementById('districtSearch').value || '').trim().toLowerCase();
+        const divFilter = document.getElementById('divisionFilter').value;
+        const filtered = evaluated
+          .filter(d => (divFilter === 'ALL' || d.division === divFilter))
+          .filter(d => !q || d.name.toLowerCase().includes(q) || d.division.toLowerCase().includes(q) || d.hospital.toLowerCase().includes(q))
+          .sort((a, b) => b.riskScore - a.riskScore);
+
+        const listEl = document.getElementById('districtList');
+        listEl.innerHTML = filtered.map(d => `
+          <div class="list-row ${d.id === state.selectedDistrictId ? 'selected' : ''}" data-dist-id="${d.id}">
+            <div>
+              <div style="font-size:12px; font-weight:800; color:var(--text-bright);">${esc(d.name)} <span style="font-weight:500; color:var(--text-muted);">· ${esc(d.division)}</span></div>
+              <div style="font-size:10px; color:var(--text-muted);">Cases: ${d.projAdmitted} (+${d.projNew72h}/72h) · Beds: ${d.bedPct}% · Rain: ${d.rainMm}mm</div>
+            </div>
+            <span class="badge ${d.badgeClass} mono">${d.riskScore}</span>
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('.list-row').forEach(row => {
+          row.addEventListener('click', () => {
+            const id = row.getAttribute('data-dist-id');
+            selectAdminDistrict(id);
+            const target = evaluated.find(x => x.id === id);
+            if (target && state.adminMap) state.adminMap.flyTo([target.lat, target.lon], 10, { duration: 0.7 });
+          });
+        });
+
+        const sel = evaluated.find(d => d.id === state.selectedDistrictId) || evaluated[0];
+        const tree = getHierarchyForDistrict(sel.id, sel.name);
+        const upazilas = Object.keys(tree);
+        if (!tree[state.drillUpazila]) state.drillUpazila = upazilas[0];
+        const wards = Object.keys(tree[state.drillUpazila]);
+        if (!tree[state.drillUpazila][state.drillWard]) state.drillWard = wards[0];
+        const paras = tree[state.drillUpazila][state.drillWard];
+        if (!paras.includes(state.drillPara)) state.drillPara = paras[0];
+
+        document.getElementById('selDistBadge').className = `badge ${sel.badgeClass}`;
+        document.getElementById('selDistBadge').textContent = sel.tier;
+        document.getElementById('selDistTitle').textContent = `${sel.name} District (${sel.division})`;
+        document.getElementById('selDistHosp').textContent = sel.hospital;
+        document.getElementById('selDistScore').textContent = sel.riskScore;
+        document.getElementById('selDistScore').style.color = sel.color;
+        document.getElementById('selDistAdmitted').textContent = sel.projAdmitted;
+        document.getElementById('selDist72h').textContent = `+${sel.projNew72h}`;
+        document.getElementById('selDistBedPct').textContent = `${sel.bedPct}%`;
+        document.getElementById('selDistBedPct').style.color = sel.bedPct >= 80 ? 'var(--crimson)' : 'var(--text-bright)';
+        document.getElementById('selDistBedCount').textContent = `${sel.projOccBeds} / ${sel.totalBeds} (${sel.freeBeds} free)`;
+        const bedBar = document.getElementById('selDistBedBar');
+        bedBar.style.width = `${sel.bedPct}%`;
+        bedBar.style.background = sel.bedPct >= 80 ? 'var(--crimson)' : sel.bedPct >= 65 ? 'var(--amber)' : 'var(--cyan)';
+
+        document.getElementById('drillUpazila').innerHTML = upazilas.map(u => `<option value="${esc(u)}" ${u === state.drillUpazila ? 'selected' : ''}>${esc(u)}</option>`).join('');
+        document.getElementById('drillWard').innerHTML = wards.map(w => `<option value="${esc(w)}" ${w === state.drillWard ? 'selected' : ''}>${esc(w)}</option>`).join('');
+        document.getElementById('drillPara').innerHTML = paras.map(p => `<option value="${esc(p)}" ${p === state.drillPara ? 'selected' : ''}>${esc(p)}</option>`).join('');
+        document.getElementById('drillBreadcrumb').textContent = `${sel.name} > ${state.drillUpazila} > ${state.drillWard} > ${state.drillPara}`;
+
+        const distPts = state.patients.filter(p => p.districtId === sel.id);
+        const ptListEl = document.getElementById('drillPatientsList');
+        if (!distPts.length) {
+          ptListEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); padding:6px;">No individual micro-level patient entries logged for ${esc(sel.name)} yet.</div>`;
+        } else {
+          ptListEl.innerHTML = distPts.map(p => `
+            <div class="list-row" style="cursor:default;">
+              <div>
+                <div style="font-size:12px; font-weight:700; color:var(--text-bright);">${esc(p.name)} (${p.age}y)</div>
+                <div style="font-size:10px; color:var(--text-muted);">${esc(p.upazila)} &gt; ${esc(p.ward)} &gt; <b>${esc(p.para)}</b></div>
+              </div>
+              <span class="badge ${p.status === 'Admitted' ? 'badge-crimson' : 'badge-amber'}">${esc(p.status)}</span>
+            </div>
+          `).join('');
+        }
+
+        document.getElementById('autoWarnCountBadge').textContent = `${warnings.length} ACTIVE`;
+        const warnEl = document.getElementById('autoWarningsList');
+        if (!warnings.length) {
+          warnEl.innerHTML = `<div style="font-size:12px; color:var(--green); padding:6px;">No critical cluster, bed shortage, or heavy rain stagnation warnings detected.</div>`;
+        } else {
+          warnEl.innerHTML = warnings.map(w => `
+            <div class="list-row" style="border-color:${w.severity === 'CRITICAL' ? 'var(--crimson)' : 'var(--amber)'};" data-warn-dist="${w.districtId}">
+              <div>
+                <div style="display:flex; align-items:center; gap:6px; margin-bottom:2px;">
+                  <span class="badge ${w.severity === 'CRITICAL' ? 'badge-crimson blink-badge' : 'badge-amber'}">${esc(w.type)}</span>
+                  <strong style="font-size:12px; color:var(--text-bright);">${esc(w.target)}</strong>
+                </div>
+                <div style="font-size:11px; color:var(--text-muted);">${esc(w.reason)}</div>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        const histEl = document.getElementById('alertHistoryList');
+        histEl.innerHTML = state.alertLogs.map(log => `
+          <div class="card" style="padding:8px 10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span class="badge ${log.type === 'AUTO' || log.scope === 'NATIONWIDE' ? 'badge-crimson' : 'badge-cyan'}">${esc(log.type)} · ${esc(log.scope)}</span>
+              <span class="mono" style="font-size:10px; color:var(--text-muted);">${esc(log.time)}</span>
+            </div>
+            <div style="font-size:12px; font-weight:700; color:var(--text-bright); margin-top:4px;">${esc(log.target)}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${esc(log.reason)}</div>
+          </div>
+        `).join('');
+
+        const wSel = document.getElementById('weatherDistrictSelect');
+        if (!wSel.options.length) {
+          wSel.innerHTML = state.districts.map(d => `<option value="${d.id}">${esc(d.name)} (${esc(d.division)})</option>`).join('');
+          wSel.value = state.selectedDistrictId;
+        }
+        renderWeatherPanel(evaluated);
+
+        renderTacticalMap(state.adminMap, state.adminLayer, evaluated, true);
+      }
+
+      function renderWeatherPanel(evaluated) {
+        const wId = document.getElementById('weatherDistrictSelect').value || state.selectedDistrictId;
+        const d = evaluated.find(x => x.id === wId) || evaluated[0];
+        const slider = document.getElementById('weatherRainSlider');
+        slider.value = d.rainMm;
+        updateWeatherPreviewBox(d.name, d.rainMm);
+
+        const watchlist = evaluated.filter(x => x.rainMm >= 25).sort((a, b) => b.rainMm - a.rainMm);
+        const wlEl = document.getElementById('rainWatchlist');
+        if (!watchlist.length) {
+          wlEl.innerHTML = `<div style="font-size:12px; color:var(--green); padding:6px;">No districts currently above 25mm heavy stagnation threshold.</div>`;
+        } else {
+          wlEl.innerHTML = watchlist.map(x => `
+            <div class="list-row" style="border-color:var(--crimson);">
+              <div>
+                <div style="font-size:12px; font-weight:800; color:var(--text-bright);">${esc(x.name)} District</div>
+                <div style="font-size:11px; color:var(--text-muted);">High water stagnation &amp; larval risk</div>
+              </div>
+              <span class="badge badge-crimson mono">${x.rainMm} mm</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      function updateWeatherPreviewBox(distName, mm) {
+        document.getElementById('weatherSliderVal').textContent = `${mm} mm`;
+        const box = document.getElementById('weatherAdvisoryBox');
+        if (mm >= 25) {
+          box.style.borderColor = 'var(--crimson)';
+          box.innerHTML = `<strong style="color:var(--crimson);">HEAVY SUSTAINED RAIN (${mm}mm) · HIGH STAGNATION RISK</strong><br/>In ${esc(distName)}, rainfall ≥25mm creates persistent standing water pools ideal for Aedes mosquito breeding.`;
+        } else if (mm >= 15) {
+          box.style.borderColor = 'var(--amber)';
+          box.innerHTML = `<strong style="color:var(--amber);">MODERATE RAIN (${mm}mm) · WATCH POOLING</strong><br/>In ${esc(distName)}, check rooftop containers and drains within 48 hours.`;
+        } else {
+          box.style.borderColor = 'var(--green)';
+          box.innerHTML = `<strong style="color:var(--green);">LIGHT BRIEF RAIN (${mm}mm) · LOW STAGNATION RISK</strong><br/>In ${esc(distName)}, brief rainfall under 15mm typically evaporates before pooling.`;
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         INSTITUTION / HOSPITAL PORTAL RENDERING
+         ---------------------------------------------------------------------- */
+      function populateInstitutionForms() {
+        const ptDist = document.getElementById('ptDistrict');
+        const bedDist = document.getElementById('bedDistrictSelect');
+        const opts = state.districts.map(d => `<option value="${d.id}">${esc(d.name)} (${esc(d.division)})</option>`).join('');
+
+        if (!ptDist.options.length) {
+          ptDist.innerHTML = opts;
+          ptDist.value = 'chuadanga';
+          syncPatientUpazilaOptions();
+        }
+        if (!bedDist.options.length) {
+          bedDist.innerHTML = opts;
+          bedDist.value = 'chuadanga';
+          syncBedFormFields();
+        }
+      }
+
+      function syncPatientUpazilaOptions() {
+        const distId = document.getElementById('ptDistrict').value;
+        const dist = state.districts.find(d => d.id === distId) || state.districts[0];
+        const tree = getHierarchyForDistrict(dist.id, dist.name);
+        const upazilas = Object.keys(tree);
+        const upEl = document.getElementById('ptUpazila');
+        upEl.innerHTML = upazilas.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('') + '<option value="__CUSTOM__">+ Custom Upazila...</option>';
+        document.getElementById('customUpazilaWrap').classList.add('hidden');
+
+        const firstUp = upazilas[0];
+        const firstWard = Object.keys(tree[firstUp])[0];
+        const firstPara = tree[firstUp][firstWard][0];
+        document.getElementById('ptWard').value = firstWard;
+        document.getElementById('ptPara').value = firstPara;
+        document.getElementById('ptHospital').value = dist.id === 'chuadanga' ? 'Damurhuda Upazila Health Complex' : dist.hospital;
+      }
+
+      function syncBedFormFields() {
+        const distId = document.getElementById('bedDistrictSelect').value;
+        const d = state.districts.find(x => x.id === distId) || state.districts[0];
+        document.getElementById('bedTotalInput').value = d.totalBeds;
+        document.getElementById('bedOccupiedInput').value = d.occupiedBeds;
+        document.getElementById('bedAdmittedInput').value = d.admitted;
+        document.getElementById('bedNew72Input').value = d.new72h;
+      }
+
+      function renderInstitutionPortal() {
+        populateInstitutionForms();
+        const evaluated = state.districts.map(evaluateDistrict);
+        const bedDistId = document.getElementById('bedDistrictSelect').value || 'chuadanga';
+        const d = evaluated.find(x => x.id === bedDistId) || evaluated[0];
+
+        const beaconTag = document.getElementById('instBeaconTag');
+        beaconTag.textContent = state.beaconState === 1 ? 'ESP32 BEACON: ON (1)' : 'ESP32 BEACON: OFF (0)';
+        beaconTag.className = state.beaconState === 1 ? 'badge badge-crimson beacon-pulse' : 'badge badge-green';
+
+        document.getElementById('instHospOverview').innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div>
+              <div style="font-size:14px; font-weight:800; color:var(--text-bright);">${esc(d.hospital)}</div>
+              <div style="font-size:11px; color:var(--text-muted);">${esc(d.name)} District · ${esc(d.division)} Division</div>
+            </div>
+            <span class="badge ${d.badgeClass}">RISK ${d.riskScore}/100</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; text-align:center;">
+            <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:8px;">
+              <div style="font-size:10px; color:var(--text-muted);">OCCUPANCY</div>
+              <div class="mono" style="font-size:16px; font-weight:800; color:${d.bedPct >= 80 ? 'var(--crimson)' : 'var(--cyan)'};">${d.bedPct}%</div>
+            </div>
+            <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:8px;">
+              <div style="font-size:10px; color:var(--text-muted);">FREE BEDS</div>
+              <div class="mono" style="font-size:16px; font-weight:800; color:var(--green);">${d.freeBeds}</div>
+            </div>
+            <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:8px;">
+              <div style="font-size:10px; color:var(--text-muted);">72H NEW</div>
+              <div class="mono" style="font-size:16px; font-weight:800; color:var(--orange);">+${d.new72h}</div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('instPatientCount').textContent = `${state.patients.length} RECORDS`;
+        document.getElementById('instPatientsTbody').innerHTML = state.patients.slice(0, 35).map(p => `
+          <tr>
+            <td><strong>${esc(p.name)}</strong><div style="font-size:10px; color:var(--text-muted);">Age ${p.age} · ${formatTime(p.timestamp)}</div></td>
+            <td><span class="badge ${p.status === 'Admitted' ? 'badge-crimson' : p.status === 'Confirmed' ? 'badge-orange' : 'badge-amber'}">${esc(p.status)}</span></td>
+            <td><span class="badge badge-cyan" style="text-transform:none;">${esc(p.districtName)} &gt; ${esc(p.upazila)} &gt; ${esc(p.ward)} &gt; ${esc(p.para)}</span></td>
+            <td style="font-size:11px; color:var(--text-muted);">${esc(p.hospital)}</td>
+          </tr>
+        `).join('');
+      }
+
+      /* ----------------------------------------------------------------------
+         USER / CITIZEN PORTAL RENDERING (READ-ONLY)
+         ---------------------------------------------------------------------- */
+      function syncCitizenDropdowns(preserveSelection) {
+        const dSel = document.getElementById('citDistrict');
+        if (!dSel.options.length) {
+          dSel.innerHTML = state.districts.map(d => `<option value="${d.id}">${esc(d.name)} (${esc(d.division)})</option>`).join('');
+        }
+        dSel.value = state.citDistrictId;
+
+        const dist = state.districts.find(x => x.id === state.citDistrictId) || state.districts[0];
+        const tree = getHierarchyForDistrict(dist.id, dist.name);
+        const upazilas = Object.keys(tree);
+        if (!preserveSelection || !tree[state.citUpazila]) state.citUpazila = upazilas[0];
+        const wards = Object.keys(tree[state.citUpazila]);
+        if (!preserveSelection || !tree[state.citUpazila][state.citWard]) state.citWard = wards[0];
+        const paras = tree[state.citUpazila][state.citWard];
+        if (!preserveSelection || !paras.includes(state.citPara)) state.citPara = paras[0];
+
+        document.getElementById('citUpazila').innerHTML = upazilas.map(u => `<option value="${esc(u)}" ${u === state.citUpazila ? 'selected' : ''}>${esc(u)}</option>`).join('');
+        document.getElementById('citWard').innerHTML = wards.map(w => `<option value="${esc(w)}" ${w === state.citWard ? 'selected' : ''}>${esc(w)}</option>`).join('');
+        document.getElementById('citPara').innerHTML = paras.map(p => `<option value="${esc(p)}" ${p === state.citPara ? 'selected' : ''}>${esc(p)}</option>`).join('');
+      }
+
+      function renderUserPortal() {
+        syncCitizenDropdowns(true);
+        const evaluated = state.districts.map(evaluateDistrict);
+        const d = evaluated.find(x => x.id === state.citDistrictId) || evaluated[0];
+
+        const banner = document.getElementById('citizenPushBanner');
+        const targetStr = (state.activeTarget && state.activeTarget.target ? state.activeTarget.target : '').toLowerCase();
+        const scopeStr = (state.activeTarget && state.activeTarget.scope ? state.activeTarget.scope : '').toUpperCase();
+        const isAreaMatch = state.beaconState === 1 && (
+          scopeStr === 'NATIONWIDE' ||
+          targetStr.includes(d.name.toLowerCase()) ||
+          targetStr.includes(state.citUpazila.toLowerCase()) ||
+          targetStr.includes(state.citPara.toLowerCase())
+        );
+
+        if (isAreaMatch) {
+          banner.classList.remove('hidden');
+          document.getElementById('citizenPushTitle').textContent = scopeStr === 'NATIONWIDE'
+            ? 'NATIONWIDE EMERGENCY DENGUE ALERT ACTIVE'
+            : `TARGETED DENGUE ALERT: ${state.activeTarget.target}`;
+          document.getElementById('citizenPushReason').textContent =
+            `${state.activeTarget.reason || 'High dengue risk detected.'} Use mosquito nets day and night, eliminate standing water around your home, and seek NS1 testing immediately if fever appears.`;
+          document.getElementById('citizenPushMeta').textContent =
+            `Issued: ${state.activeTarget.timestamp ? formatTime(state.activeTarget.timestamp) : 'Live'} · Community Alert Beacon: ACTIVE`;
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        const cutoff72h = Date.now() - 72 * 3600 * 1000;
+        const paraCases = state.patients.filter(p =>
+          p.districtId === d.id &&
+          p.para.toLowerCase() === state.citPara.toLowerCase() &&
+          p.timestamp >= cutoff72h
+        ).length;
+
+        document.getElementById('citRiskBadge').className = `badge ${d.badgeClass}`;
+        document.getElementById('citRiskBadge').textContent = d.tier;
+        document.getElementById('citRiskScore').textContent = d.riskScore;
+        document.getElementById('citRiskScore').style.color = d.color;
+        document.getElementById('citRiskBar').style.width = `${d.riskScore}%`;
+        document.getElementById('citRiskBar').style.background = d.color;
+        document.getElementById('citClusterDetail').innerHTML = `
+          <strong>${esc(state.citPara)}, ${esc(state.citWard)} (${esc(state.citUpazila)}):</strong>
+          ${paraCases} patient(s) logged in last 72h.<br/>
+          <span style="color:var(--text-muted);">District total: ${d.projAdmitted} active cases (+${d.projNew72h} in 72h).</span>
+        `;
+
+        document.getElementById('citHospitalName').textContent = d.hospital;
+        document.getElementById('citFreeBeds').textContent = d.freeBeds;
+        document.getElementById('citOccBeds').textContent = d.projOccBeds;
+        document.getElementById('citTotBeds').textContent = d.totalBeds;
+        const citBedBar = document.getElementById('citBedBar');
+        citBedBar.style.width = `${d.bedPct}%`;
+        citBedBar.style.background = d.bedPct >= 80 ? 'var(--crimson)' : d.bedPct >= 65 ? 'var(--amber)' : 'var(--green)';
+        const citBedBadge = document.getElementById('citBedBadge');
+        citBedBadge.textContent = d.bedPct >= 80 ? `HIGH LOAD (${d.bedPct}%)` : `OPEN (${d.bedPct}%)`;
+        citBedBadge.className = d.bedPct >= 80 ? 'badge badge-crimson' : 'badge badge-green';
+
+        document.getElementById('citRainBadge').className = `badge ${d.rainBadge}`;
+        document.getElementById('citRainBadge').textContent = d.rainTier;
+        document.getElementById('citRainMm').textContent = `${d.rainMm} mm`;
+        document.getElementById('citRainAdvice').textContent = d.rainAdvice;
+
+        renderTacticalMap(state.userMap, state.userLayer, evaluated, false);
+      }
+
+      function renderCurrentPortal() {
+        if (state.role === 'admin') renderAdminPortal();
+        else if (state.role === 'inst') renderInstitutionPortal();
+        else if (state.role === 'user') renderUserPortal();
+      }
+
+      /* ----------------------------------------------------------------------
+         ROLE SESSION MANAGEMENT
+         ---------------------------------------------------------------------- */
+      function enterRole(role) {
+        state.role = role;
+        document.getElementById('loginOverlay').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+
+        document.getElementById('adminView').classList.toggle('hidden', role !== 'admin');
+        document.getElementById('instView').classList.toggle('hidden', role !== 'inst');
+        document.getElementById('userView').classList.toggle('hidden', role !== 'user');
+
+        const badge = document.getElementById('roleBadge');
+        if (role === 'admin') {
+          badge.textContent = 'ADMIN COMMAND CENTER';
+          badge.className = 'badge badge-crimson';
+          initMapInstance('adminMap', true);
+        } else if (role === 'inst') {
+          badge.textContent = 'INSTITUTION / HOSPITAL PORTAL';
+          badge.className = 'badge badge-cyan';
+        } else {
+          badge.textContent = 'PUBLIC CITIZEN PORTAL (READ-ONLY)';
+          badge.className = 'badge badge-green';
+          initMapInstance('userMap', false);
+        }
+
+        renderCurrentPortal();
+        pullFromFirebase();
+
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        state.pollTimer = setInterval(pullFromFirebase, 3000);
+      }
+
+      function logoutSession() {
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        state.role = null;
+        document.getElementById('appShell').classList.add('hidden');
+        document.getElementById('loginOverlay').classList.remove('hidden');
+        document.getElementById('loginForm').reset();
+        document.getElementById('loginError').classList.add('hidden');
+      }
+
+      /* ----------------------------------------------------------------------
+         ONE-CLICK SCIENCE FAIR DEMO SCENARIOS
+         ---------------------------------------------------------------------- */
+      async function runDemoScenario(key) {
+        const now = Date.now();
+        if (key === 'custom_para') {
+          const ch = state.districts.find(d => d.id === 'chuadanga');
+          if (ch) {
+            ch.admitted = 74;
+            ch.confirmed = 58;
+            ch.new72h = 21;
+            ch.occupiedBeds = 218;
+            ch.rainMm = 38;
+          }
+          const surgeNames = ['Mahmudul Hasan', 'Rasheda Khatun', 'Shakib Al Amin', 'Sumaiya Akter', 'Tariqul Islam'];
+          surgeNames.forEach((nm, idx) => {
+            state.patients.unshift({
+              id: 'demo_' + now + '_' + idx,
+              name: nm,
+              age: 16 + idx * 6,
+              status: idx < 3 ? 'Admitted' : 'Confirmed',
+              districtId: 'chuadanga',
+              districtName: 'Chuadanga',
+              upazila: 'Damurhuda',
+              ward: 'Darshana',
+              para: 'Custom Para',
+              hospital: 'Damurhuda Upazila Health Complex',
+              timestamp: now - idx * 600000
+            });
+          });
+          state.selectedDistrictId = 'chuadanga';
+          state.drillUpazila = 'Damurhuda';
+          state.drillWard = 'Darshana';
+          state.drillPara = 'Custom Para';
+          if (state.adminMap) state.adminMap.flyTo([23.5320, 88.7860], 15, { duration: 1.0 });
+          await fireUnifiedAlert(
+            'Chuadanga > Damurhuda > Darshana > Custom Para',
+            'MICRO_CLUSTER',
+            'AUTO',
+            '5 dengue cases detected in Custom Para within 72h; Damurhuda UHC bed load at 87%.'
+          );
+        } else if (key === 'monsoon') {
+          ['chuadanga', 'dhaka', 'chattogram'].forEach(id => {
+            const d = state.districts.find(x => x.id === id);
+            if (d) d.rainMm = 65;
+          });
+          switchAdminTab('weather');
+          document.getElementById('weatherDistrictSelect').value = 'chuadanga';
+          await fireUnifiedAlert(
+            'Chuadanga, Dhaka & Chattogram',
+            'WEATHER_STAGNATION',
+            'AUTO',
+            'Heavy 65mm monsoon rainfall detected. High standing water stagnation and Aedes breeding alert.'
+          );
+        } else if (key === 'nationwide') {
+          if (state.adminMap) state.adminMap.flyTo([23.75, 90.15], 7, { duration: 0.8 });
+          await fireUnifiedAlert(
+            'ALL 64 DISTRICTS OF BANGLADESH',
+            'NATIONWIDE',
+            'MANUAL',
+            'National Emergency Dengue Outbreak Drill triggered from Admin Command Center.'
+          );
+        } else if (key === 'reset') {
+          state.districts = buildBaselineDistricts();
+          state.patients = buildBaselinePatients();
+          state.forecastDays = 0;
+          document.getElementById('forecastSlider').value = 0;
+          document.getElementById('forecastLabel').textContent = 'Day +0';
+          state.alertLogs = [
+            { time: formatTime(now), target: 'All 64 Districts', scope: 'RESET', type: 'SYSTEM', reason: 'Restored baseline data and turned ESP32 beacon OFF (0).' }
+          ];
+          state.beaconState = 0;
+          state.activeTarget = { target: 'None', scope: 'NONE', reason: 'Baseline reset', timestamp: new Date().toISOString() };
+          renderAdminPortal();
+          await pushFullStateToFirebase();
+          if (state.adminMap) state.adminMap.flyTo([23.75, 90.15], 7, { duration: 0.7 });
+          showToast('Baseline restored and ESP32 Beacon turned OFF (0).', 'success');
+        }
+      }
+
+      function switchAdminTab(tabName) {
+        state.adminTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-admin-tab') === tabName);
+        });
+        document.getElementById('tab-drilldown').classList.toggle('hidden', tabName !== 'drilldown');
+        document.getElementById('tab-alerts').classList.toggle('hidden', tabName !== 'alerts');
+        document.getElementById('tab-weather').classList.toggle('hidden', tabName !== 'weather');
+      }
+
+      /* ----------------------------------------------------------------------
+         EVENT LISTENERS BINDING
+         ---------------------------------------------------------------------- */
+      function bindEvents() {
+        document.querySelectorAll('[data-quick-role]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const r = btn.getAttribute('data-quick-role');
+            document.getElementById('loginUser').value = r;
+            document.getElementById('loginPass').value = r;
+          });
+        });
+
+        document.getElementById('loginForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const u = document.getElementById('loginUser').value.trim().toLowerCase();
+          const p = document.getElementById('loginPass').value.trim();
+          const err = document.getElementById('loginError');
+          if ((u === 'admin' && p === 'admin') || (u === 'inst' && p === 'inst') || (u === 'user' && p === 'user')) {
+            err.classList.add('hidden');
+            enterRole(u);
+          } else {
+            err.classList.remove('hidden');
+          }
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', logoutSession);
+        document.getElementById('toastCloseBtn').addEventListener('click', () => document.getElementById('toastBar').classList.add('hidden'));
+
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+          const isLight = document.body.classList.toggle('light-mode');
+          document.getElementById('themeToggleBtn').textContent = isLight ? 'Dark Mode' : 'Light Mode';
+          localStorage.setItem(LS_THEME_KEY, isLight ? 'light' : 'dark');
+        });
+
+        const fbModal = document.getElementById('fbSettingsModal');
+        document.getElementById('openFbSettingsBtn').addEventListener('click', () => {
+          document.getElementById('fbUrlInput').value = getCleanFbUrl();
+          fbModal.classList.remove('hidden');
+        });
+        document.getElementById('closeFbModalBtn').addEventListener('click', () => fbModal.classList.add('hidden'));
+        document.getElementById('resetFbUrlBtn').addEventListener('click', () => {
+          document.getElementById('fbUrlInput').value = DEFAULT_FIREBASE_URL;
+        });
+        document.getElementById('saveFbUrlBtn').addEventListener('click', async () => {
+          const url = document.getElementById('fbUrlInput').value.trim().replace(/\/+$/, '');
+          if (!url.startsWith('https://')) {
+            showToast('Please enter a valid https:// Firebase Realtime Database URL.', 'danger');
+            return;
+          }
+          state.firebaseUrl = url;
+          localStorage.setItem(LS_FB_URL_KEY, url);
+          fbModal.classList.add('hidden');
+          await pullFromFirebase();
+          showToast('Firebase URL updated and synced.', 'success');
+        });
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchAdminTab(btn.getAttribute('data-admin-tab')));
+        });
+
+        document.getElementById('forecastSlider').addEventListener('input', e => {
+          state.forecastDays = Number(e.target.value) || 0;
+          document.getElementById('forecastLabel').textContent = `Day +${state.forecastDays}`;
+          renderAdminPortal();
+        });
+
+        document.querySelectorAll('[data-demo]').forEach(btn => {
+          btn.addEventListener('click', () => runDemoScenario(btn.getAttribute('data-demo')));
+        });
+
+        document.getElementById('zoomChuadangaDistBtn').addEventListener('click', () => {
+          selectAdminDistrict('chuadanga');
+          if (state.adminMap) state.adminMap.flyTo([23.62, 88.84], 10, { duration: 0.8 });
+        });
+        document.getElementById('zoomChuadangaBtn').addEventListener('click', () => {
+          selectAdminDistrict('chuadanga');
+          state.drillUpazila = 'Damurhuda';
+          state.drillWard = 'Darshana';
+          state.drillPara = 'Custom Para';
+          renderAdminPortal();
+          if (state.adminMap) state.adminMap.flyTo([23.5320, 88.7880], 14, { duration: 0.9 });
+        });
+        document.getElementById('zoomAllBdBtn').addEventListener('click', () => {
+          if (state.adminMap) state.adminMap.flyTo([23.75, 90.15], 7, { duration: 0.8 });
+        });
+
+        document.querySelectorAll('.layer-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.mapLayer = btn.getAttribute('data-map-layer') || 'osm';
+            refreshMapTiles();
+          });
+        });
+
+        document.getElementById('districtSearch').addEventListener('input', renderAdminPortal);
+        document.getElementById('divisionFilter').addEventListener('change', renderAdminPortal);
+
+        document.getElementById('drillUpazila').addEventListener('change', e => {
+          state.drillUpazila = e.target.value;
+          renderAdminPortal();
+        });
+        document.getElementById('drillWard').addEventListener('change', e => {
+          state.drillWard = e.target.value;
+          renderAdminPortal();
+        });
+        document.getElementById('drillPara').addEventListener('change', e => {
+          state.drillPara = e.target.value;
+          renderAdminPortal();
+        });
+
+        document.getElementById('triggerAreaAlertBtn').addEventListener('click', async () => {
+          const dist = state.districts.find(d => d.id === state.selectedDistrictId) || state.districts[0];
+          const target = `${dist.name} > ${state.drillUpazila} > ${state.drillWard} > ${state.drillPara}`;
+          await fireUnifiedAlert(
+            target,
+            'PARA_MIC_SIREN',
+            'MANUAL',
+            `Admin issued targeted dengue warning and community siren for ${target}.`
+          );
+        });
+
+        document.getElementById('manualBeaconToggleBtn').addEventListener('click', async () => {
+          if (state.beaconState === 1) {
+            await clearUnifiedAlert();
+          } else {
+            const dist = state.districts.find(d => d.id === state.selectedDistrictId) || state.districts[0];
+            await fireUnifiedAlert(
+              `${dist.name} > ${state.drillUpazila} > ${state.drillPara}`,
+              'MANUAL_BEACON',
+              'MANUAL',
+              'Manual ESP32 wireless warning beacon activated from Admin Command Center.'
+            );
+          }
+        });
+
+        document.getElementById('autoTriggerToggle').addEventListener('change', async e => {
+          state.autoTrigger = e.target.checked;
+          if (state.autoTrigger) {
+            checkAndRunAutoTrigger(state.districts.map(evaluateDistrict));
+          }
+          await pushFullStateToFirebase();
+          showToast(`Auto-Trigger Mode ${state.autoTrigger ? 'ENABLED' : 'DISABLED'}.`, 'success');
+        });
+
+        document.getElementById('nationwideAlertBtn').addEventListener('click', () => runDemoScenario('nationwide'));
+        document.getElementById('silenceAlertBtn').addEventListener('click', clearUnifiedAlert);
+
+        document.getElementById('weatherDistrictSelect').addEventListener('change', () => {
+          renderWeatherPanel(state.districts.map(evaluateDistrict));
+        });
+        document.getElementById('weatherRainSlider').addEventListener('input', e => {
+          const id = document.getElementById('weatherDistrictSelect').value;
+          const d = state.districts.find(x => x.id === id);
+          if (d) updateWeatherPreviewBox(d.name, Number(e.target.value));
+        });
+        document.getElementById('applyRainBtn').addEventListener('click', async () => {
+          const id = document.getElementById('weatherDistrictSelect').value;
+          const mm = Number(document.getElementById('weatherRainSlider').value);
+          const d = state.districts.find(x => x.id === id);
+          if (!d) return;
+          d.rainMm = mm;
+          if (mm >= 25 && state.autoTrigger) {
+            await fireUnifiedAlert(
+              `${d.name} District`,
+              'WEATHER_STAGNATION',
+              'AUTO',
+              `Heavy rainfall (${mm}mm) simulated in ${d.name}. Standing water mosquito breeding alert triggered.`
+            );
+          } else {
+            renderAdminPortal();
+            await pushFullStateToFirebase();
+            showToast(`Updated ${d.name} rainfall to ${mm}mm.`, 'success');
+          }
+        });
+
+        document.getElementById('ptDistrict').addEventListener('change', syncPatientUpazilaOptions);
+        document.getElementById('ptUpazila').addEventListener('change', e => {
+          document.getElementById('customUpazilaWrap').classList.toggle('hidden', e.target.value !== '__CUSTOM__');
+        });
+
+        document.getElementById('patientForm').addEventListener('submit', async e => {
+          e.preventDefault();
+          const distId = document.getElementById('ptDistrict').value;
+          const dist = state.districts.find(x => x.id === distId);
+          if (!dist) return;
+
+          const upVal = document.getElementById('ptUpazila').value;
+          const upazila = upVal === '__CUSTOM__'
+            ? (document.getElementById('ptCustomUpazila').value.trim() || 'Custom Upazila')
+            : upVal;
+          const ward = document.getElementById('ptWard').value.trim();
+          const para = document.getElementById('ptPara').value.trim();
+          const hospital = document.getElementById('ptHospital').value.trim();
+          const status = document.getElementById('ptStatus').value;
+
+          const entry = {
+            id: 'pt_' + Date.now(),
+            name: document.getElementById('ptName').value.trim(),
+            age: Number(document.getElementById('ptAge').value) || 25,
+            status,
+            districtId: dist.id,
+            districtName: dist.name,
+            upazila,
+            ward,
+            para,
+            hospital,
+            timestamp: Date.now()
+          };
+
+          state.patients.unshift(entry);
+          dist.new72h += 1;
+          if (status === 'Admitted') {
+            dist.admitted += 1;
+            dist.occupiedBeds = Math.min(dist.totalBeds, dist.occupiedBeds + 1);
+          } else if (status === 'Confirmed') {
+            dist.confirmed += 1;
+          } else {
+            dist.symptomatic += 1;
+          }
+
+          checkAndRunAutoTrigger(state.districts.map(evaluateDistrict));
+          renderInstitutionPortal();
+          await pushFullStateToFirebase();
+          document.getElementById('ptName').value = '';
+          showToast(`Patient logged in ${para}, ${upazila} and synced to Firebase.`, 'success');
+        });
+
+        document.getElementById('bedDistrictSelect').addEventListener('change', () => {
+          syncBedFormFields();
+          renderInstitutionPortal();
+        });
+
+        document.getElementById('bedForm').addEventListener('submit', async e => {
+          e.preventDefault();
+          const distId = document.getElementById('bedDistrictSelect').value;
+          const d = state.districts.find(x => x.id === distId);
+          if (!d) return;
+
+          d.totalBeds = Math.max(10, Number(document.getElementById('bedTotalInput').value) || d.totalBeds);
+          d.occupiedBeds = Math.min(d.totalBeds, Math.max(0, Number(document.getElementById('bedOccupiedInput').value) || 0));
+          d.admitted = Math.max(0, Number(document.getElementById('bedAdmittedInput').value) || 0);
+          d.new72h = Math.max(0, Number(document.getElementById('bedNew72Input').value) || 0);
+
+          checkAndRunAutoTrigger(state.districts.map(evaluateDistrict));
+          renderInstitutionPortal();
+          await pushFullStateToFirebase();
+          showToast(`Hospital capacity updated for ${d.name} and synced live.`, 'success');
+        });
+
+        document.getElementById('citDistrict').addEventListener('change', e => {
+          state.citDistrictId = e.target.value;
+          syncCitizenDropdowns(false);
+          renderUserPortal();
+        });
+        document.getElementById('citUpazila').addEventListener('change', e => {
+          state.citUpazila = e.target.value;
+          syncCitizenDropdowns(true);
+          renderUserPortal();
+        });
+        document.getElementById('citWard').addEventListener('change', e => {
+          state.citWard = e.target.value;
+          syncCitizenDropdowns(true);
+          renderUserPortal();
+        });
+        document.getElementById('citPara').addEventListener('change', e => {
+          state.citPara = e.target.value;
+          renderUserPortal();
+        });
+        document.getElementById('citFocusAreaBtn').addEventListener('click', () => {
+          const d = state.districts.find(x => x.id === state.citDistrictId);
+          if (d && state.userMap) {
+            const targetCoords = getParaCoords(d, state.citUpazila, state.citWard, state.citPara);
+            state.userMap.flyTo(targetCoords, 14, { duration: 0.85 });
+          }
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         BOOTSTRAP ON LOAD
+         ---------------------------------------------------------------------- */
+      window.addEventListener('DOMContentLoaded', () => {
+        loadLocal();
+        if (localStorage.getItem(LS_THEME_KEY) === 'light') {
+          document.body.classList.add('light-mode');
+          document.getElementById('themeToggleBtn').textContent = 'Dark Mode';
+        }
+        bindEvents();
+      });
+    })();
+  </script>
+</body>
+</html>

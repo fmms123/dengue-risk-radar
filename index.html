@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upgrade Plan · Realtime Database Cloud</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-[#0c0c0e] text-zinc-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden flex flex-col">
+
+  <!-- ======================================================================
+       MINIMALIST TOP BAR (INDEPENDENT CLOUD DATABASE PLATFORM HEADER)
+       ====================================================================== -->
+  <header class="w-full border-b border-zinc-800/80 bg-[#0c0c0e]/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Generic Cloud Database Provider Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+            <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"></path>
+          </svg>
+        </div>
+        <span class="text-sm font-semibold tracking-tight text-white">RealtimeDB Cloud</span>
+        <span class="hidden sm:inline-block text-xs text-zinc-500 border-l border-zinc-800 pl-2.5">Billing &amp; Usage</span>
+      </div>
+
+      <!-- Status Pill -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/25 text-red-400 text-xs font-medium">
+        <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+        Database Locked
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       MAIN UPGRADE & QUOTA LIMIT SECTION (CHATGPT / SAAS UPGRADE AESTHETIC)
+       ====================================================================== -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+
+    <!-- Centered Limit Message -->
+    <section class="max-w-xl mx-auto text-center mb-9">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-medium mb-4">
+        <svg class="w-3.5 h-3.5 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+        </svg>
+        Monthly Quota Exhausted
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-bold text-white tracking-tight leading-tight mb-3">
+        Your monthly database limit has ended
+      </h1>
+
+      <p class="text-sm sm:text-base text-zinc-400 leading-relaxed">
+        Please renew your subscription to continue accessing <span class="text-zinc-200 font-medium">Dengue Tracker</span>.
+      </p>
+
+      <!-- Single Compact Realtime Database 100% Locked Meter -->
+      <div class="mt-6 max-w-md mx-auto bg-[#141417] border border-zinc-800 rounded-2xl p-4 text-left shadow-lg">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+              <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            </svg>
+            <span class="text-xs font-semibold text-zinc-200">Realtime Database</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-semibold text-red-400">100% Used</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-red-500/15 text-red-400 border border-red-500/30">
+              Locked
+            </span>
+          </div>
+        </div>
+
+        <!-- 100% Full Red Usage Bar -->
+        <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+          <div class="h-full w-full bg-gradient-to-r from-amber-500 via-red-500 to-rose-600 rounded-full"></div>
+        </div>
+
+        <div class="mt-2 flex items-center justify-between text-[11px] text-zinc-500 font-mono">
+          <span>Sync Status: Suspended</span>
+          <span>100% / 100%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SUBSCRIPTION PLANS GRID (1 MONTH $149 · 3 MONTHS $249 · 1 YEAR $449)
+         ==================================================================== -->
+    <section aria-label="Database Subscription Plans" class="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+
+      <!-- TIER 1: 1 MONTH ($149) -->
+      <article class="flex flex-col justify-between bg-[#141417] border border-zinc-800 hover:border-zinc-700 rounded-2xl p-6 transition-colors">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-lg font-semibold text-white">1 Month</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-800 text-zinc-300">
+              Standard
+            </span>
+          </div>
+          <p class="text-xs text-zinc-400 mb-6">
+            Restore immediate cloud database access for 30 days.
+          </p>
+
+          <div class="flex items-baseline gap-1.5 mb-1">
+            <span class="text-4xl font-bold text-white tracking-tight">$149</span>
+            <span class="text-xs text-zinc-400">/ month</span>
+          </div>
+          <div class="text-xs text-zinc-500 mb-6">Standard monthly database renewal</div>
+
+          <button
+            type="button"
+            data-plan="1 Month Plan"
+            data-price="$149"
+            data-original="$149"
+            data-discount="Standard Rate"
+            data-duration="30 Days"
+            class="plan-btn w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 transition-colors cursor-pointer mb-6"
+          >
+            Renew 1 Month
+          </button>
+
+          <ul class="space-y-3 text-xs sm:text-sm text-zinc-300">
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Instant unlock of Realtime Database sync</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>High-availability REST API read &amp; write quota</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Live WebSocket &amp; connected device sync</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>99.9% cloud uptime guarantee</span>
+            </li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- TIER 2: 3 MONTHS ($249) - POPULAR WITH DISCOUNT -->
+      <article class="relative flex flex-col justify-between bg-[#18181c] border border-emerald-500/60 rounded-2xl p-6 shadow-2xl shadow-emerald-950/30">
+        <div class="absolute -top-3 right-5">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-emerald-500 text-zinc-950">
+            Save 44%
+          </span>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-lg font-semibold text-white">3 Months</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Popular
+            </span>
+          </div>
+          <p class="text-xs text-zinc-400 mb-6">
+            Extended database quota with discounted quarterly billing.
+          </p>
+
+          <div class="flex items-baseline gap-2 mb-1">
+            <span class="text-4xl font-bold text-white tracking-tight">$249</span>
+            <span class="text-sm text-zinc-500 line-through">$447</span>
+            <span class="text-xs text-zinc-400">/ 3 months</span>
+          </div>
+          <div class="text-xs text-emerald-400 font-medium mb-6">$83/mo · You save $198</div>
+
+          <button
+            type="button"
+            data-plan="3 Months Plan"
+            data-price="$249"
+            data-original="$447"
+            data-discount="44% OFF (Save $198)"
+            data-duration="90 Days"
+            class="plan-btn w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-white hover:bg-zinc-200 text-zinc-950 transition-colors cursor-pointer mb-6"
+          >
+            Renew 3 Months
+          </button>
+
+          <ul class="space-y-3 text-xs sm:text-sm text-zinc-200">
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Everything in 1 Month plan</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Expanded concurrent connection limits</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Priority low-latency Asia-Southeast node</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Automated daily cloud data backups</span>
+            </li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- TIER 3: 1 YEAR ($449) - BEST VALUE WITH BIG DISCOUNT -->
+      <article class="relative flex flex-col justify-between bg-[#141417] border border-zinc-800 hover:border-zinc-700 rounded-2xl p-6 transition-colors">
+        <div class="absolute -top-3 right-5">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-indigo-500 text-white">
+            Save 75%
+          </span>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-lg font-semibold text-white">1 Year</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              Best Value
+            </span>
+          </div>
+          <p class="text-xs text-zinc-400 mb-6">
+            Uninterrupted annual database bandwidth at maximum savings.
+          </p>
+
+          <div class="flex items-baseline gap-2 mb-1">
+            <span class="text-4xl font-bold text-white tracking-tight">$449</span>
+            <span class="text-sm text-zinc-500 line-through">$1,788</span>
+            <span class="text-xs text-zinc-400">/ year</span>
+          </div>
+          <div class="text-xs text-indigo-400 font-medium mb-6">$37.42/mo · You save $1,339</div>
+
+          <button
+            type="button"
+            data-plan="1 Year Plan"
+            data-price="$449"
+            data-original="$1,788"
+            data-discount="75% OFF (Save $1,339)"
+            data-duration="365 Days"
+            class="plan-btn w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 transition-colors cursor-pointer mb-6"
+          >
+            Renew 1 Year
+          </button>
+
+          <ul class="space-y-3 text-xs sm:text-sm text-zinc-300">
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Everything in 3 Months plan</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Unlimited monthly database read/write quota</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>Zero throttling &amp; uninterrupted annual sync</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span>24/7 cloud infrastructure SLA &amp; recovery</span>
+            </li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- Minimal Data Preservation Note -->
+    <p class="mt-8 text-center text-xs text-zinc-500">
+      All stored database records remain safely preserved while locked. Access resumes automatically upon subscription renewal.
+    </p>
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="w-full border-t border-zinc-900 py-4 px-4 text-center text-[11px] text-zinc-600">
+    RealtimeDB Cloud Services · Automated Quota Enforcement
+  </footer>
+
+  <!-- ======================================================================
+       WORKSPACE BILLING MODAL (NO CARD COLLECTION — OWNER AUTHORIZATION NOTICE)
+       ====================================================================== -->
+  <div id="checkoutModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-[#141417] border border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/25 mb-1.5">
+            Account Authorization Required
+          </span>
+          <h3 id="modalTitle" class="text-base font-bold text-white">Renew 3 Months Plan</h3>
+        </div>
+        <button id="closeModalBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer" aria-label="Close modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <!-- Selected Plan Summary -->
+      <div class="bg-[#0c0c0e] border border-zinc-800 rounded-xl p-4 space-y-2 text-xs sm:text-sm mb-4">
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Plan</span>
+          <span id="sumPlan" class="font-semibold text-white">3 Months Plan</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Duration</span>
+          <span id="sumDuration" class="text-zinc-200">90 Days</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Offer Applied</span>
+          <span id="sumDiscount" class="text-emerald-400 font-medium">44% OFF (Save $198)</span>
+        </div>
+        <div class="border-t border-zinc-800 pt-2.5 flex justify-between items-center">
+          <span class="text-zinc-300 font-medium">Total Due</span>
+          <span id="sumPrice" class="text-xl font-bold text-white">$249</span>
+        </div>
+      </div>
+
+      <!-- Owner-Only Billing Notice -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3.5 mb-5">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="text-[11px] font-medium text-zinc-400">Database Instance ID</span>
+          <span class="font-mono text-xs font-semibold text-zinc-200" id="instanceIdText">rtdb-asia-se1-8492</span>
+        </div>
+        <p class="text-xs text-zinc-400 leading-relaxed mt-2">
+          Direct checkout is restricted to the primary <span class="text-zinc-200 font-medium">Cloud Billing Account Owner</span>. Please ask the account holder to complete the subscription renewal for this database instance to unlock access immediately.
+        </p>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="copyOrderBtn" type="button" class="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold bg-white hover:bg-zinc-200 text-zinc-950 transition-colors cursor-pointer">
+          Copy Renewal Details
+        </button>
+        <button id="dismissModalBtn" type="button" class="py-2.5 px-4 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors cursor-pointer">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       IN-APP TOAST NOTIFICATION
+       ====================================================================== -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-medium text-white shadow-2xl">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastText">Copied to clipboard</span>
+  </div>
+
+  <!-- ======================================================================
+       INTERACTION SCRIPT
+       ====================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const INSTANCE_ID = 'rtdb-asia-se1-8492';
+
+      let selected = {
+        plan: '3 Months Plan',
+        price: '$249',
+        discount: '44% OFF (Save $198)',
+        duration: '90 Days'
+      };
+
+      const modal = document.getElementById('checkoutModal');
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      document.getElementById('instanceIdText').textContent = INSTANCE_ID;
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastText.textContent = msg;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 3000);
+      }
+
+      function copyToClipboard(text) {
+        try {
+          const el = document.createElement('textarea');
+          el.value = text;
+          el.setAttribute('readonly', '');
+          el.style.position = 'absolute';
+          el.style.left = '-9999px';
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand('copy');
+          document.body.removeChild(el);
+          showToast('Renewal details copied');
+        } catch (err) {
+          showToast('Copy failed — please copy manually');
+        }
+      }
+
+      function openModal(plan, price, discount, duration) {
+        selected = { plan: plan, price: price, discount: discount, duration: duration };
+        document.getElementById('modalTitle').textContent = 'Renew ' + plan;
+        document.getElementById('sumPlan').textContent = plan;
+        document.getElementById('sumDuration').textContent = duration;
+        document.getElementById('sumDiscount').textContent = discount;
+        document.getElementById('sumPrice').textContent = price;
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeModal() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // Attach listeners to all three plan buttons
+      document.querySelectorAll('.plan-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openModal(
+            btn.getAttribute('data-plan'),
+            btn.getAttribute('data-price'),
+            btn.getAttribute('data-discount'),
+            btn.getAttribute('data-duration')
+          );
+        });
+      });
+
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('dismissModalBtn').addEventListener('click', closeModal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeModal();
+      });
+
+      document.getElementById('copyOrderBtn').addEventListener('click', function () {
+        const text =
+          'RealtimeDB Cloud - Subscription Renewal\n' +
+          'Instance ID: ' + INSTANCE_ID + '\n' +
+          'Plan: ' + selected.plan + ' (' + selected.duration + ')\n' +
+          'Price: ' + selected.price + ' · ' + selected.discount;
+        copyToClipboard(text);
+      });
+    })();
+  </script>
+</body>
+</html>
